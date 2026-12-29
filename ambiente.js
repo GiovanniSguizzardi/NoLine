@@ -13,7 +13,7 @@ export const BEDS = {
   'Via Expressa': { rush: 1, echo: 0.16, posts: 0.7, shots: [] },
 };
 // Cada fundo: [arquivo, volume]. Cada som solto: [arquivos, volume, eco da rua]
-const SOUND = { city: ['cidade', 0.4], neon: ['neon', 0.15], machine: ['fabrica', 0.5], night: ['grilos', 0.28], leaves: ['folhas', 0.2], crowd: ['gente', 0.36], market: ['feira', 0.36], rush: ['rodovia', 0.65], sea: ['mar', 0.95], rain: ['chuva', 0.5], roof: ['teto', 0.45] };
+const SOUND = { city: ['cidade', 0.4], neon: ['neon', 0.15], machine: ['fabrica', 0.5], night: ['grilos', 0.28], leaves: ['folhas', 0.2], crowd: ['gente', 0.36], market: ['feira', 0.36], rush: ['rodovia', 0.65], sea: ['mar', 0.95], rain: ['chuva', 0.32], roof: ['teto', 0.29] };
 const SHOTS = { siren: [['longe-sirene1', 'longe-sirene2'], 0.09, 0.5], bell: [['sino'], 0.22, 0.35], ship: [['navio1', 'navio2'], 0.22, 0.5], owl: [['coruja1', 'coruja2'], 0.12, 0.6], birds: [['passaros1', 'passaros2', 'passaros3'], 0.16, 0.3], clank: [['metal1', 'metal2', 'metal3'], 0.24, 0.8], steam: [['vapor1', 'vapor2', 'vapor3'], 0.16, 0.4], dog: [['cao1', 'cao2', 'cao3'], 0.12, 0.8], gull: [['gaivota1', 'gaivota2'], 0.1, 0.3], talk: [['conversa1', 'conversa2'], 0.14, 0.4] };
 const NAMES = Object.keys(SOUND), CHURCH = [-343, 250], DRY = ['dog', 'gull', 'talk']; // com chuva, bicho e gente se abrigam
 // O mar e os grilos chegam aos poucos: dependem da distância, não só do nome do bairro

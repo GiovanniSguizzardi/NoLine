@@ -6,9 +6,9 @@ import { nearest, edge, roam, trackBy } from './cidade.js';
 import { stroll } from './rota.js';
 import { take, put, plan, weave, along, apart, headed } from './rivais.js';
 
-export const HIDE = [0, 7, 9, 11], RISE = [0, 40, 100], HOLD = 4.5; // segundos fora da vista para escapar, em cada nível; segundos de fuga em que o nível sobe; segundos cercado até ser pego
+export const HIDE = [0, 8, 10, 11], RISE = [0, 30, 80], HOLD = 4.5; // segundos fora da vista para escapar, em cada nível; segundos de fuga em que o nível sobe; segundos cercado até ser pego
 export const VIEW = 120, NEAR = 24; // até onde a viatura enxerga em linha reta, e a distância em que ela vê sempre
-export const RATE = [0, 20, 30, 40], WORTH = [1, 1.4, 1.9, 2.4, 3], MOST = 240; // R$ por segundo em cada nível, quanto isso cresce na carreira e até quantos segundos conta
+export const RATE = [0, 20, 30, 40], WORTH = [1, 1.4, 1.9, 2.4, 3], TOP = [0, 1000, 1800, 3000]; // R$ por segundo em cada nível, quanto isso cresce na carreira e o máximo que uma fuga paga em cada nível: voltar para a vista da polícia não rende sem fim
 export const NICE = 300, FINE = 300; // bônus por passar limpo no bloqueio e multa, vezes o mesmo fator
 export const WARM = 10; // segundos por nível em que a central acompanha você: até lá, sumir da vista ainda não conta
 export const NEED = 3; // medalhas para a polícia aparecer
@@ -20,12 +20,12 @@ const POST = [[0, 6.5], [3.4, 14], [-3.4, 22], [0, 31]]; // formação: [para o 
 
 // Missões de fuga: começam em um ponto do mapa, com o nível fixo. times = segundos até escapar para bronze, prata e ouro
 export const ESCAPES = [
-  { id: 'fuga-centro', name: diz('Primeira fuga'), level: 1, near: [560, 100], times: [110, 65, 40] },
-  { id: 'fuga-neon', name: diz('Fuga no Neon'), level: 1, near: [330, 60], times: [110, 65, 40] },
-  { id: 'fuga-historico', name: diz('Fuga nas pedras'), level: 2, near: [-450, 640], times: [140, 90, 50] },
-  { id: 'fuga-porto', name: diz('Fuga no Porto'), level: 2, near: [60, -330], times: [140, 90, 50] },
-  { id: 'fuga-chinatown', name: diz('Fuga na Chinatown'), level: 3, near: [-450, -260], times: [160, 100, 60] },
-  { id: 'fuga-industrial', name: diz('Cerco na Zona Industrial'), level: 3, near: [1050, -300], times: [160, 100, 60] },
+  { id: 'fuga-centro', name: diz('Primeira fuga'), level: 1, near: [560, 100], times: [115, 70, 45] },
+  { id: 'fuga-neon', name: diz('Fuga no Neon'), level: 1, near: [330, 60], times: [115, 70, 45] },
+  { id: 'fuga-historico', name: diz('Fuga nas pedras'), level: 2, near: [-450, 640], times: [145, 95, 55] },
+  { id: 'fuga-porto', name: diz('Fuga no Porto'), level: 2, near: [60, -330], times: [145, 95, 55] },
+  { id: 'fuga-chinatown', name: diz('Fuga na Chinatown'), level: 3, near: [-450, -260], times: [165, 105, 65] },
+  { id: 'fuga-industrial', name: diz('Cerco na Zona Industrial'), level: 3, near: [1050, -300], times: [165, 105, 65] },
 ].map(e => { const q = nearest(...e.near, true, 0); return { ...e, at: [q.px, q.pz], flee: true, color: '#ff3b30' }; });
 const PAY = [0, 500, 1100, 2000]; // vezes o nível
 export const medalOf = (e, t) => t > 0 ? e.times.filter(g => t <= g).length : 0;
@@ -95,9 +95,10 @@ function formation(c, me) {
   const on = c.units.filter(u => u.on && u !== c.ahead).map(u => [apart(u.w, me) + (along(u.w, me) < 0 ? 60 : 0) + u.post * 7, u]).sort((a, b) => a[0] - b[0]); on.forEach(([, u], i) => { u.post = i; });
 }
 const tired = c => clamp((c.clock - 150) / 60, 0, 1); // fuga longa: a polícia vai cansando, para toda perseguição ter fim
+export const hide = c => HIDE[c.level] * (1 - 0.5 * tired(c)); // segundos fora da vista que faltam para escapar agora
 function drive(u, c, me, others, team) {
   const { w } = u, warm = c.clock < WARM * c.level, mark = c.seen || warm ? me : c.last; // no começo a central avisa por onde você foi
-  u.skill = 0.76 + 0.02 * c.tier + 0.04 * c.level - 0.1 * tired(c); // no nível mais alto elas curvam melhor
+  u.skill = 0.82 + 0.02 * c.tier + 0.025 * c.level - 0.14 * tired(c); // no nível mais alto elas curvam melhor
   if ((u.look -= DT) <= 0) { u.look = 0.35; u.passed = !c.seen && !warm && (u.passed || apart(w, mark) < 18); const p = w.track.pts[w.idx]; if (!u.passed && p && Math.hypot(p[0] - w.x, p[1] - w.z) > 11) { const old = w.track; w.track = { ...old, pts: [] }; plan(u, mark, c.trail, true); if (!w.track.pts.length) w.track = old; } else plan(u, mark, c.trail, !u.passed); } // chegou aonde viu você por último: dali em diante procura ao acaso. Passou reto da esquina: rota nova de onde está, e não através do muro
   locate(w); const t = w.track, base = t.line, d = apart(w, me), ahead = along(w, me), close = c.seen && d < 60 && headed(w, me) > 0.4, now = base[w.idx], dash = c.ahead === u, [side, gap] = POST[u.post]; let wish = 0;
   if (close) {
@@ -111,6 +112,7 @@ function drive(u, c, me, others, team) {
   // comboio: ninguém ultrapassa colega, a não ser quem vai fechar a frente
   if (!dash) for (const o of team) { if (o === c.ahead || o.post > u.post) continue; const f = along(w, o.w), l = (o.w.x - w.x) * Math.cos(w.h) - (o.w.z - w.z) * Math.sin(w.h); if (f > 1 && f < 45 && Math.abs(l) < 5 && Math.abs(o.w.y - w.y) < 3) cap = Math.min(cap, Math.max(0, o.w.vx * Math.max(0, headed(w, o.w)) + (f - 8.5) * 0.7)); }
   if (!c.seen && u.passed) cap = Math.min(cap, 20);
+  if (c.clock > 270) cap = Math.min(cap, Math.max(8, me.vx * 0.75)); // depois de 4 minutos e meio ficam para trás de vez: só alcançam quem para
   const [tx, tz] = t.tan[w.idx], sn = Math.sin(w.h), cs = Math.cos(w.h);
   u.turn = sn * tx + cs * tz < 0.5; if (u.turn) { // o caminho é para o outro lado: cavalo de pau, no lugar
     if (team.some(o => o.turn && o.post < u.post && apart(o.w, w) < 7)) cap = 0; // uma manobra por vez
@@ -132,12 +134,14 @@ export function barrier(c, me) {
   return { x, z, y, h, gap: [x + cs * mid, z - sn * mid], cars: list, was: null, age: 0, hit: false, passed: false };
 }
 
+export const top = c => TOP[c.level] * WORTH[c.tier - 1]; // teto do prêmio no nível de agora
+const earn = (c, sum) => { const old = c.bounty; c.bounty = Math.max(old, Math.min(top(c), old + sum)); return c.bounty - old; };
 // Um passo da fuga, depois do trânsito (é ele quem calcula as batidas). all = trânsito; c.over = 'free' | 'caught'; c.news = o que aconteceu, para o jogo avisar
 export function stepHunt(c, all, me) {
   if (c.over) return c; c.clock += DT; const worth = WORTH[c.tier - 1], active = c.units.filter(u => u.on);
-  if (Math.floor(c.clock / 0.15) !== Math.floor((c.clock - DT) / 0.15)) { c.seen = active.some(u => sees(u.w, me)) || !!c.block?.cars.some(b => sees(b.w, me) && apart(b.w, me) < 90); if (c.seen) Object.assign(c.last, { x: me.x, z: me.z, y: me.y, h: me.h, vx: me.vx }); }
+  if (Math.floor(c.clock / 0.15) !== Math.floor((c.clock - DT) / 0.15)) { c.seen = active.some(u => apart(u.w, me) < VIEW * (1 - 0.45 * tired(c)) && sees(u.w, me)) || !!c.block?.cars.some(b => sees(b.w, me) && apart(b.w, me) < 90); if (c.seen) Object.assign(c.last, { x: me.x, z: me.z, y: me.y, h: me.h, vx: me.vx }); }
   if (c.seen || c.clock < WARM * c.level) { const l = c.trail.at(-1); if (!l || Math.hypot(me.x - l[3], me.z - l[4]) > 4) { const q = nearest(me.x, me.z, false, me.y); if (q.d < 12) c.trail.push([q.px, q.pz, q.y, me.x, me.z]); if (c.trail.length > 160) c.trail.shift(); } }
-  c.hidden = c.seen || c.clock < WARM * c.level ? 0 : c.hidden + DT; if (c.seen && c.clock < MOST) c.bounty += RATE[c.level] * worth * DT;
+  c.hidden = c.seen || c.clock < WARM * c.level ? 0 : c.hidden + DT; if (c.seen) earn(c, RATE[c.level] * worth * DT);
   if ((c.sort -= DT) <= 0) { c.sort = 0.5; formation(c, me); }
   // uma por vez dispara para fechar a sua frente; desiste em 7 s, e a próxima espera
   if (c.ahead) { if ((c.dash += DT) > 7 || !c.ahead.on || apart(c.ahead.w, me) > 45) { c.ahead = null; c.dash = 6 + 5 * c.rnd(); } }
@@ -161,12 +165,13 @@ export function stepHunt(c, all, me) {
   if (b) {
     b.age += DT; const f = (me.x - b.x) * Math.sin(b.h) + (me.z - b.z) * Math.cos(b.h), d = apart(b, me);
     for (const o of b.cars) { if (Math.hypot(o.w.vx, o.w.vy) > 0.4) { b.hit = true; step(o.w, o.input); } o.w.events.length = 0; o.siren += DT; }
-    if (!b.passed && b.was < 0 && f >= 0 && d < 16) { b.passed = true; if (!b.hit) { c.clean++; c.bounty += NICE * worth; } c.news.push(b.hit ? 'crash' : 'clean'); } b.was = f;
+    if (!b.passed && b.was < 0 && f >= 0 && d < 16) { b.passed = true; if (!b.hit) { c.clean++; c.extra = earn(c, NICE * worth); } c.news.push(b.hit ? 'crash' : 'clean'); } b.was = f;
     if (d > 60 && (b.passed || b.age > 14) && (d > 300 || !sees(b, me))) { c.block = null; c.wait = 9; }
   } else if (c.level > 2 && c.seen && c.clock > 5 && (c.wait -= DT) <= 0) { c.wait = 1; if (me.vx > 14 && (c.block = barrier(c, me))) c.news.push('block'); }
-  // cercado e parado
-  const tight = c.seen && Math.hypot(me.vx, me.vy) < 3 && active.filter(u => apart(u.w, me) < 11 && Math.abs(u.w.y - me.y) < 3).length >= Math.min(c.level, 2, active.length); /* uma só não cerca, do nível 2 em diante */ c.held = Math.max(0, c.held + (tight ? DT : -2.5 * DT));
-  if (c.held >= HOLD) c.over = 'caught'; else if (c.hidden >= HIDE[c.level]) c.over = 'free';
+  // cercado, parado ou se arrastando a menos de 20 km/h
+  const pace = Math.hypot(me.vx, me.vy), round = far => active.filter(u => apart(u.w, me) < far && Math.abs(u.w.y - me.y) < 3).length >= Math.min(c.level, 2, active.length); // uma só não cerca, do nível 2 em diante
+  const grip = !c.seen ? 0 : pace < 3 && round(11) ? 1 : pace < 5.5 && round(16) ? 0.5 : 0; c.held = Math.max(0, c.held + (grip || -2.5) * DT); // se arrastando, demora o dobro
+  if (c.held >= HOLD) c.over = 'caught'; else if (c.hidden >= hide(c)) c.over = 'free';
   return c;
 }
 export const purse = c => Math.round(c.bounty / 50) * 50; // prêmio, em notas redondas

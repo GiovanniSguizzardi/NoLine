@@ -181,7 +181,7 @@ function thin(p, tol) {
 export function tilt(w) { if (!(w.y > 0.02) && !w.roam) return 0; const s = 2.2 * Math.sin(w.h), c = 2.2 * Math.cos(w.h), a = nearest(w.x + s, w.z + c, false, w.y).y ?? w.y, b = nearest(w.x - s, w.z - c, false, w.y).y ?? w.y; return Math.atan2(a - b, 4.4); }
 // Batida no passeio livre: vale o canto do carro que mais passou do meio-fio
 export function roam(w) {
-  w.nitro = Math.min(1, w.nitro + 0.035 * DT); // na cidade o nitro volta sozinho
+  if (!w.boosting) w.nitro = Math.min(1, w.nitro + 0.035 * DT); // na cidade o nitro volta sozinho, menos enquanto é usado
   const s = Math.sin(w.h), c = Math.cos(w.h); let hit = null;
   for (const [a, b] of BODY) { const x = w.x + a * c + b * s, z = w.z - a * s + b * c; let e = edge(x, z, false, w.y); if (e.d === Infinity) e = edge(x, z, true, w.y); if (e.d > W && !(hit?.d > e.d)) hit = e; }
   w.y = nearest(w.x, w.z, false, w.y).y ?? w.y; // sobe e desce com a rampa

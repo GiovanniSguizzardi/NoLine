@@ -1,6 +1,5 @@
 // Faixas da garagem: gravações de verdade em sons/musica, niveladas para o mesmo volume. Autores e licença nos créditos (index.html)
-export const TRACKS = [['Autonymous', 'Beat Mekanik'], ['Only Now', 'Beat Mekanik'], ['A Step Closer', 'Darkfluxx'], ['Thinking Out Loud', 'Kevin MacLeod']]
-  .map(([title, by]) => ({ name: `${title} · ${by}`, file: `sons/musica/${title.toLowerCase().replaceAll(' ', '-')}.ogg` }));
+export const TRACKS = ['House', 'Dynamic', 'Upbeat', 'Fun'].map(title => ({ name: `${title} · iep.`, file: `sons/musica/${title.toLowerCase()}.ogg` }));
 
 // O navegador lê a faixa aos poucos, só quando ela toca: inteira na memória, cada uma ocuparia uns 80 MB
 export function createMusic(ctx, to) {

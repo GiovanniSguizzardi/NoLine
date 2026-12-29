@@ -229,7 +229,7 @@ function findCorners(v, N) {
 export function createWorld(track) {
   const w = {
     track, x: 0, z: 0, y: 0, /* altura do asfalto: só a cidade muda (viadutos) */ h: 0, vx: 0, vy: 0, r: 0, ax: 0, steer: 0, idx: 0, s: 0, e: 0,
-    slipF: 0, slipR: 0, nitro: 0.3, boosting: false, score: 0, streak: 0,
+    slipF: 0, slipR: 0, nitro: 0.3, boosting: false, dry: false, score: 0, streak: 0,
     lapT: 0, lapOn: false, half: false, times: [], corner: null, events: [],
     roam: null, // na cidade, vira a função que cuida das paredes no lugar da pista
   };
@@ -264,13 +264,14 @@ export function step(w, input) {
   const Fzf = Math.max(500, C.mass * (G * C.b - cg * w.ax) / L);
   const Fzr = Math.max(500, C.mass * (G * C.a + cg * w.ax) / L);
 
-  w.boosting = !!input.nitro && w.nitro > 0 && input.throttle > 0.1 && w.vx > 5;
-  if (w.boosting) w.nitro = Math.max(0, w.nitro - C.nitroUse * dt);
+  if (w.nitro >= 0.1) w.dry = false; // tanque seco só volta a empurrar com 10%: sem isto, o pinguinho que a cidade devolve a cada passo valia um empurrão inteiro. Toda curva boa dá mais que isso
+  w.boosting = !!input.nitro && !w.dry && w.nitro > 0 && input.throttle > 0.1 && w.vx > 5;
+  if (w.boosting) { w.nitro = Math.max(0, w.nitro - C.nitroUse * dt); w.dry = w.nitro === 0; }
   const throttle = input.throttle * (1 - input.brake); // o freio sempre vence o acelerador
   let drive = throttle * Math.min(C.maxDrive, C.power / Math.max(w.vx, 1));
   if (w.boosting) drive *= C.nitroGain;
   let brk = input.brake * C.brake;
-  if (w.vx < 1 && input.brake > 0.1 && input.throttle < 0.1) { drive = w.vx > -8 ? -4000 * input.brake : 0; brk = 0; } // ré
+  if (w.vx < 1 && input.brake > 0.1 && input.throttle < 0.1) { drive = w.vx > -14 ? -5.2 * C.mass * input.brake : 0; brk = 0; } // ré: até 50 km/h, igual para carro leve e pesado
   const dir = clamp(w.vx * 2, -1, 1);
   // Limites de freio (ABS) e tração: sobra pouco pneu para curvar quando se pisa tudo
   const capF = C.mu * Fzf, capR = C.mu * C.rearGrip * Fzr;
@@ -282,7 +283,7 @@ export function step(w, input) {
   if (input.handbrake) FxR = -dir * 0.55 * capR;
 
   const vref = Math.max(Math.abs(w.vx), 5);
-  w.slipF = Math.atan2(w.vy + C.a * w.r, vref) - w.steer * dir;
+  w.slipF = Math.atan2(w.vy + C.a * w.r, vref) - w.steer * (w.vx < 0 ? w.vx / vref : dir); // de ré, bem devagar, ela roda junto com o volante em vez de rodopiar no lugar
   w.slipR = Math.atan2(w.vy - C.b * w.r, vref);
   const tyre = (cap, slip, fx) => {
     const used = fx * w.vx < 0 ? fx * C.brakeTurn / (cap * C.brakeGrip) : fx / cap;

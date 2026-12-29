@@ -36,7 +36,7 @@ import { createGarage } from './garagem.js';
 import { CARS, stock, loadCar } from './carros.js';
 import { createRace, stepRace, ranking, gap, level as settle, trackOf, pickRivals, BOSSES, TIERS } from './corrida.js';
 import { createRival, stepRival, startDuel, stepDuel, offer, trail, LINES, PURSE, LIMIT, GAP } from './rivais.js';
-import { ESCAPES, HIDE, HOLD, NEED, NICE, WARM, WORTH, createEscapes, createHunt, stepHunt, squad, spotted, reckless, medalOf, purse, ticket } from './policia.js';
+import { ESCAPES, HIDE, HOLD, NEED, WARM, hide, top, createEscapes, createHunt, stepHunt, squad, spotted, reckless, medalOf, purse, ticket } from './policia.js';
 import { createShop, cash, pay, START } from './loja.js';
 import * as numeros from './numeros.js';
 import { ROUGH, fitted } from './acerto.js';
@@ -322,7 +322,7 @@ function police() { // um passo da física, na cidade
   for (const n of hunt.news.splice(0)) {
     if (n === 'level') { notice(diz`Procurado, nível ${hunt.level}`, '#ff8a7a', hunt.level > 2 ? diz('Agora há bloqueios nas ruas') : diz('Chegou reforço'), diz`Fique ${HIDE[hunt.level]} segundos fora da vista para escapar`); audio?.beep(); }
     if (n === 'block') { notice(diz('Bloqueio à frente'), '#ff8a7a', diz('Freie cedo e escolha o lado aberto'), diz('Passar sem tocar nas viaturas vale um bônus')); audio?.beep(); }
-    if (n === 'clean') { notice(diz('Passou limpo!'), '#5dffa0', diz`Mais ${cash(Math.round(NICE * WORTH[hunt.tier - 1]))} no prêmio`, diz('Você só recebe se escapar')); audio?.ding(); }
+    if (n === 'clean') { notice(diz('Passou limpo!'), '#5dffa0', hunt.extra >= 50 ? diz`Mais ${cash(Math.round(hunt.extra))} no prêmio` : diz('O prêmio já está no máximo'), diz('Você só recebe se escapar')); audio?.ding(); }
   }
   if (hunt.over && !hunt.told) { hunt.told = true; settleHunt(); }
 }
@@ -337,11 +337,11 @@ function settleHunt() {
   fade(async () => { endHunt(); park(world, world.x, world.z, world.h, world.y); mark(car); snap(); });
 }
 function huntHud() {
-  const h = hunt, near = Math.min(...squad(h).map(u => Math.hypot(u.w.x - world.x, u.w.z - world.z))), left = HIDE[h.level] - h.hidden, warm = Math.ceil(WARM * h.level - h.clock), held = h.held > 0.4, bar = held ? h.held / HOLD : h.seen ? 0 : h.hidden / HIDE[h.level], shade = held ? '#ff6b6b' : h.seen ? '#fff' : '#5dffa0', b = $('dbar').style;
+  const h = hunt, near = Math.min(...squad(h).map(u => Math.hypot(u.w.x - world.x, u.w.z - world.z))), left = hide(h) - h.hidden, warm = Math.ceil(WARM * h.level - h.clock), held = h.held > 0.4, bar = held ? h.held / HOLD : h.seen ? 0 : h.hidden / hide(h), shade = held ? '#ff6b6b' : h.seen ? '#fff' : '#5dffa0', b = $('dbar').style;
   $('dflash').hidden = true; $('duel').hidden = !!h.over; $('duel').style.setProperty('--c', COP); $('dname').textContent = h.task ? diz`${h.task.name}, nível ${h.level}` : diz`Procurado, nível ${h.level} de 3`;
   $('dgap').textContent = held ? diz('Cercado! Acelere') : h.seen ? diz`Viatura a ${Math.round(near)} m` : warm > 0 ? diz('Fora da vista') : diz`Escondido, faltam ${Math.ceil(left)} s`; $('dgap').style.color = shade; $('dtime').textContent = clock(h.clock);
   b.transform = `translateX(${held ? -100 : 0}%) scaleX(${Math.min(1, bar)})`; b.transformOrigin = held ? 'right' : 'left'; b.background = shade;
-  const goal = h.task && [...h.task.times].reverse().find(t => t >= h.clock); $('drule').textContent = diz`${h.task ? goal ? diz`${MEDALS[medalOf(h.task, h.clock)]} até ${clock(goal)}. ` : diz('Fora do tempo das medalhas. ') : ''}${warm > 0 ? diz`A central rastreia você por mais ${warm} s` : diz`Suma da vista por ${HIDE[h.level]} s`}. Prêmio: ${cash(purse(h))}`; return null;
+  const goal = h.task && [...h.task.times].reverse().find(t => t >= h.clock); $('drule').textContent = diz`${h.task ? goal ? diz`${MEDALS[medalOf(h.task, h.clock)]} até ${clock(goal)}. ` : diz('Fora do tempo das medalhas. ') : ''}${warm > 0 ? diz`A central rastreia você por mais ${warm} s` : diz`Suma da vista por ${Math.round(hide(h))} s`}. Prêmio: ${cash(purse(h))}${h.bounty >= top(h) ? diz(' (máximo)') : ''}`; return null;
 }
 const outline = id => { const s = STRIPS[id]; if (s) return [s.from, s.from.map((v, i) => v + s.dir[i] * s.length)]; const { pts } = trackBy(id); return [...pts, pts[0]]; };
 const stretch = e => { if (!e.span) return outline(e.track); const { pts, N } = trackBy(e.track), n = (e.span[1] - e.span[0] + N) % N; return Array.from({ length: n + 1 }, (_, i) => pts[(e.span[0] + i) % N]); }; // o que a prova usa do circuito
@@ -598,7 +598,7 @@ function hud(rpm, gear) {
   $('gear').textContent = world.vx < -0.5 ? 'R' : gear;
   $('rpm').firstChild.style.transform = `scaleX(${rpm / 8000})`;
   $('rpm').firstChild.style.background = rpm > 7000 ? '#ff4d5e' : '';
-  $('nitro').firstChild.style.transform = `scaleX(${world.nitro})`;
+  $('nitro').firstChild.style.transform = `scaleX(${world.nitro})`; $('nitro').firstChild.style.opacity = world.dry ? 0.4 : 1; // apagado: secou e ainda não dá para usar
   $('lap').textContent = world.lapOn ? fmt(world.lapT) : '0:00.00';
   $('points').textContent = world.score.toLocaleString(LOCALE);
   $('streak').textContent = world.streak > 1 ? diz`${world.streak} curvas seguidas, x${Math.min(5, world.streak)}` : '';
