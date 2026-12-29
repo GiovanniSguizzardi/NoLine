@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NoLine</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23080a13'/%3E%3Cpath d='M8 26L11 6L20 26L23 6' fill='none' stroke='%23ffc53d' stroke-width='4' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  * { box-sizing: border-box; margin: 0 }
+  body { background: #05060c; color: #eef; overflow: hidden; font-family: Bahnschrift, "Arial Narrow", sans-serif; font-stretch: condensed; text-shadow: 0 1px 4px #000 }
+  canvas { display: block }
+  .hud { position: fixed; pointer-events: none }
+  small { color: #a9b4d0; font-size: 13px; letter-spacing: .06em }
+  b { font-variant-numeric: tabular-nums }
+  #times { top: 20px; left: 24px; display: grid; grid-template-columns: auto auto; gap: 2px 14px; align-items: baseline; font-size: 22px }
+  #times #lap { font-size: 34px }
+  #delta.up { color: #5dffa0 } #delta.down { color: #ff6b6b }
+  #score { top: 20px; right: 24px; text-align: right; font-size: 34px }
+  #streak { color: #ffc53d; font-size: 20px }
+  #map { left: 20px; bottom: 20px; width: 230px; height: 230px }
+  #dash { right: 24px; bottom: 20px; width: 250px; text-align: right }
+  #speed { font-size: 84px; line-height: .85; font-style: italic }
+  #gear { color: #ffc53d; font-size: 34px; margin-right: 12px }
+  .bar { height: 9px; background: #0009; border: 1px solid #fff3; margin-top: 7px }
+  .bar i { display: block; height: 100%; width: 100%; transform-origin: left; background: #e8ecff }
+  #nitro i { background: #35c8ff }
+  #drag { right: 14px; bottom: 10px } #tach { display: block; width: min(460px, 38vw); height: auto } #shift { position: fixed; top: 33%; left: 50%; translate: -50%; white-space: nowrap; font-size: 46px; font-style: italic; line-height: 1.2; min-height: 1.2em }
+  body:not(.drag) #drag, .drag :is(#map, #dash, #times, #score, #corner) { display: none } .span #times { display: none } :is(.drag, .span) #race { top: 20px } .drag #talk { left: 24px; translate: none; max-width: min(48vw, 560px) } #result:not([hidden]) ~ #drag { visibility: hidden }
+  #corner, #shot { top: 13%; left: 50%; translate: -50%; width: 340px; text-align: center; opacity: 0; transition: opacity .25s }
+  #corner.on, #shot.on { opacity: 1 }
+  #shot { width: 440px } #shot h2 { font-size: 64px; font-style: italic; line-height: 1 } #shot b { font-size: 23px } #shot p { font-size: 18px } body:has(#duel:not([hidden])) #shot { top: 168px; width: 560px } body:has(#duel:not([hidden])) #shot h2 { font-size: 42px }
+  #corner h2 { font-size: 40px; font-style: italic; line-height: 1.1 }
+  #corner div { display: grid; grid-template-columns: 70px 1fr 34px; gap: 10px; align-items: center; text-align: left; font-size: 15px }
+  #corner .bar { margin: 0 }
+  #corner p { font-size: 18px; margin-top: 6px }
+  #race { top: 178px; left: 24px; font-size: 20px }
+  #pos { font-size: 60px; font-style: italic; line-height: 1; margin-right: 8px }
+  #board { border-spacing: 0; font-size: 18px; margin-top: 4px } #board td { padding: 1px 12px 1px 0; font-variant-numeric: tabular-nums }
+  #count { top: 22%; left: 50%; translate: -50%; font-size: 170px; font-style: italic; line-height: 1; color: #ffc53d }
+  #city { top: 20px; left: 24px; font-size: 19px } #where { display: block; font-size: 34px; font-style: italic; line-height: 1.15 }
+  #gps { display: flex; gap: 10px; align-items: center; margin-top: 10px } #arrow { width: 0; border: 9px solid transparent; border-top: 0; border-bottom: 22px solid #ffc53d }
+  #prompt { bottom: 22px; left: 50%; translate: -50%; width: max-content; max-width: min(46vw, 760px); padding: 14px 24px; text-align: center; background: #05060ce0; font-size: 18px } #prompt[hidden] { display: none }
+  #prompt b { display: block; font-size: 30px; font-style: italic } #pkey { color: #ffc53d }
+  #result:not([hidden]) ~ :is(#map, #dash) { visibility: hidden }
+  #talk { bottom: 22px; left: 50%; translate: -50%; width: max-content; max-width: min(46vw, 620px); padding: 10px 18px; background: #05060cc0; font-size: 18px; line-height: 1.35 } #talk[hidden] { display: none } #talk p { margin: 0 } #talk b { font-size: 21px; font-style: italic } #talk.stop { background: #c81e2be0 } #talk:not(:has(p)) { font-size: 25px; font-weight: bold }
+  .city :is(#times, #race, #score, #corner), body:not(.city) :is(#city, #prompt, #shot, #duel) { display: none } .city #talk { bottom: 168px }
+  #dflash { color: #ffc53d } #dflash[hidden], #duel[hidden], body:has(#duel:not([hidden])) #gps { display: none }
+  #duel { top: 20px; left: 50%; translate: -50%; width: min(40vw, 560px); padding: 10px 22px 12px; background: #05060cd8; border-left: 6px solid var(--c); display: grid; grid-template-columns: 1fr auto; align-items: baseline } #dname { grid-column: 1 / 3; font-size: 18px; color: var(--c) } #dgap { font-size: 40px; font-style: italic; line-height: 1.1 } #dtime { font-size: 30px; font-variant-numeric: tabular-nums }
+  .tug { grid-column: 1 / 3; position: relative; height: 10px; margin: 6px 0; background: #ffffff26; overflow: hidden } .tug::after { content: ''; position: absolute; left: calc(50% - 1px); top: 0; width: 2px; height: 100%; background: #fff } #dbar { position: absolute; left: 50%; top: 0; width: 50%; height: 100% } #drule { grid-column: 1 / 3; margin: 0; font-size: 16px; color: #cfd6ea }
+  /* Fundo discreto atrás dos textos: sem ele os letreiros de neon apagam as letras. Some para o lado de dentro da tela */
+  :is(#city, #times, #race, #score, #dash, #corner, #shot)::before { content: ''; position: absolute; z-index: -1; inset: -12px -44px -12px -24px; background: linear-gradient(90deg, #060810d0 62%, #06081000) } :is(#score, #dash)::before { inset: -12px -24px -12px -60px; background: linear-gradient(270deg, #060810c8 62%, #06081000) } :is(#corner, #shot)::before { inset: -14px -70px; background: linear-gradient(90deg, #06081000, #060810d0 22% 78%, #06081000) }
+  /* Abertura e chegada: faixas de cinema, nome grande e nada do painel */
+  #veil, #vs { display: none; position: fixed; inset: 0; pointer-events: none } .cine :is(#veil, #vs) { display: block } #veil { border-block: 8vh solid #05060c } .cine :is(.hud, #result) { visibility: hidden } body:has(#pause[open]) :is(#veil, #vs) { display: none }
+  #vs > * { position: absolute; left: 5vw; text-shadow: 0 2px 14px #000 } #vtag { bottom: calc(12vh + 78px + clamp(54px, 10vh, 92px)); font-size: 22px; line-height: 1.2; color: var(--c); background: #060810d0; padding: 2px 10px } #vtag:empty { display: none } #vname { bottom: calc(12vh + 66px); font-size: clamp(54px, 10vh, 92px); font-style: italic; line-height: .95; color: #fff; border-left: 9px solid var(--c); padding-left: 16px }
+  #vtext { bottom: calc(12vh + 26px); margin: 0; font-size: 25px } #vsub { bottom: 12vh; font-size: 17px; color: #cfd6ea } #vs #vskip { left: auto; right: 3vw; bottom: 2.6vh; font-size: 17px; color: #cfd6ea }
+  #vs.in :is(#vtag, #vname, #vtext, #vsub) { animation: slidein .35s cubic-bezier(.2, .8, .2, 1) both } #vs.in #vtext { animation-delay: .12s } #vs.in #vsub { animation-delay: .2s } @keyframes slidein { from { opacity: 0; transform: translateX(-60px) } }
+  #vs.end #vname { font-size: clamp(70px, 15vh, 150px); color: var(--c) } #vs.end #vtext { font-size: 30px }
+  @media (prefers-reduced-motion: reduce) { #vs.in > * { animation: none !important } }
+  .menu .hud { display: none !important }
+  body:not(.menu) :is(#garage, #radio) { display: none }
+  body::after { content: "Carregando"; display: grid; place-items: center; font-size: 26px; font-weight: bold; font-style: italic; color: #0000; position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .35s }
+  body.fade::after { opacity: 1; animation: wait .4s 1s both } @keyframes wait { to { color: #cfd6ea } } /* só escreve se a tela escura demorar mais de 1 s */
+  #aim, #raim { display: block; font-style: normal; font-size: 16px; color: #ffc53d }
+  /* Música da garagem: mesma largura da ficha do carro, logo abaixo dela */
+  #tplay::before { content: ''; display: inline-block; border: solid transparent; border-width: 7px 0 7px 12px; border-left-color: currentColor }
+  .on #tplay::before { width: 4px; height: 14px; border: solid currentColor; border-width: 0 4px }
+  #tnext::before { content: ''; display: inline-block; width: 12px; height: 12px; border-right: 3px solid currentColor; background: linear-gradient(currentColor, currentColor) no-repeat; clip-path: polygon(0 0, 75% 50%, 75% 0, 100% 0, 100% 100%, 75% 100%, 75% 50%, 0 100%) }
+  #tname { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  #teq { margin-left: auto; display: flex; align-items: flex-end; gap: 2px; height: 16px } #teq b { width: 3px; height: 100%; background: #ff2e93; transform: scaleY(.15); transform-origin: bottom }
+  .on #teq b { animation: eq .5s ease-in-out infinite alternate } #teq b:nth-child(2) { animation-duration: .37s } #teq b:nth-child(3) { animation-duration: .61s } #teq b:nth-child(4) { animation-duration: .43s }
+  @keyframes eq { to { transform: scaleY(1) } }
+  @media (prefers-reduced-motion: reduce) { .on #teq b { animation: none; transform: scaleY(.6) } }
+  @media (max-height: 640px) { #map { display: none } #corner { top: 4% } }
+</style>
+<link rel="stylesheet" href="menus.css">
+<script src="web.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body class="menu">
+<div class="hud" id="times">
+  <small>Volta</small><b id="lap">0:00.00</b>
+  <small>Última</small><b id="last">–</b>
+  <small>Melhor</small><b id="best">–</b>
+  <small>Diferença</small><b id="delta">–</b>
+</div>
+<div class="hud" id="race"><b id="pos">4º</b> <span id="lapn"></span><em id="raim"></em><table id="board"></table></div>
+<b class="hud" id="count" aria-live="assertive"></b>
+<div id="veil"></div><div id="vs" aria-live="polite"><small id="vtag"></small><b id="vname"></b><p id="vtext"></p><small id="vsub"></small><span id="vskip"><kbd data-pad="A">Enter</kbd> pula</span></div>
+<div id="result" hidden role="region" aria-label="Resultado">
+  <h2 id="place"></h2><div id="rstars" aria-hidden="true"></div><table id="table"></table><p id="news"></p>
+  <div><button id="again">Correr de novo <kbd data-pad="A"></kbd></button><button id="tocity">Cidade <kbd data-pad="B"></kbd></button><button id="leave">Garagem</button></div>
+</div>
+<div class="hud" id="city">
+  <b id="where"></b><span id="stars"></span>
+  <div id="gps"><i id="arrow"></i><span><span id="target"></span> <b id="dist"></b><br><em id="aim"></em><small><span data-pad="↓">J</span> missões, <span data-pad="→">T</span> troca o destino, <span data-pad="↑">M</span> mapa</small></span></div>
+</div>
+<div class="hud" id="prompt" hidden aria-live="polite"><b id="pname"></b><span id="pinfo"></span><div id="pkey"><span data-pad="X">Enter</span> para entrar</div><div id="dflash" hidden><span data-pad="RB">F</span> pisca o farol e desafia</div></div>
+<div class="hud" id="duel" hidden><small id="dname"></small><b id="dgap"></b><span id="dtime"></span><div class="tug"><i id="dbar"></i></div><p id="drule"></p></div>
+<div class="hud" id="talk" hidden aria-live="polite"></div>
+<div class="hud" id="score"><b id="points">0</b><div id="streak"></div></div>
+<canvas class="hud" id="map" width="460" height="460"></canvas>
+<div class="hud" id="dash">
+  <div><b id="gear">1</b><b id="speed">0</b> <small>km/h</small></div>
+  <div class="bar" id="rpm"><i></i></div>
+  <div class="bar" id="nitro"><i></i></div><small>Nitro</small>
+</div>
+<div class="hud" id="shot" aria-live="polite"><h2></h2><b></b><p></p></div>
+<div class="hud" id="drag"><div id="shift" aria-live="polite"></div><canvas id="tach" role="img" aria-label="Conta-giros da arrancada"></canvas></div>
+<div class="hud" id="corner" aria-live="polite">
+  <h2></h2>
+  <div><span>Freada</span><span class="bar"><i></i></span><b></b></div>
+  <div><span>Ápice</span><span class="bar"><i></i></span><b></b></div>
+  <div><span>Saída</span><span class="bar"><i></i></span><b></b></div>
+  <p></p>
+</div>
+<div id="radio" role="group" aria-label="Música da garagem"><button id="tplay" aria-label="Tocar ou pausar a música"></button><span id="tname" aria-live="polite">Autonymous · Beat Mekanik</span><span id="teq" aria-hidden="true"><b></b><b></b><b></b><b></b></span><button id="tnext" aria-label="Próxima música"></button></div>
+<div id="garage">
+  <header>
+    <small>Garagem</small>
+    <div id="pick"><button id="prev" aria-label="Carro anterior">‹</button><b id="carname" aria-live="polite"></b><button id="next" aria-label="Próximo carro">›</button></div>
+    <p id="blurb"></p>
+  </header>
+  <div id="specs">
+    <div><span>0 a 100</span><span class="bar"><i></i></span><b></b></div>
+    <div><span>Final</span><span class="bar"><i></i></span><b></b></div>
+    <div><span>100 a 0</span><span class="bar"><i></i></span><b></b></div>
+    <div><span>Aderência</span><span class="bar"><i></i></span><b></b></div>
+    <div><span>Peso</span><span class="bar"><i></i></span><b></b></div>
+    <div><span>Saída</span><span class="bar"><i></i></span><b></b></div>
+    <div><span>Nitro</span><span class="bar"><i></i></span><b></b></div>
+  </div>
+  <div id="bay">
+    <div id="options"></div>
+    <div id="tabs" role="group" aria-label="O que modificar"></div>
+    <div id="run"><p id="tip" aria-live="polite"></p><b id="money"></b><small id="record"></small><div><button id="rev">Ouvir motor <kbd data-pad="RT"></kbd></button> <button id="quick">Corrida rápida <kbd data-pad="View"></kbd></button> <button id="test">Test-drive <kbd data-pad="X"></kbd></button></div><button id="buy" hidden></button><button id="go">Sair para a cidade <kbd data-pad="A"></kbd></button></div>
+    <div id="foot">
+      <details><summary>Controles</summary>
+        <dl>
+          <dt>← →</dt><dd>na garagem, trocar a opção</dd>
+          <dt>↑ ↓</dt><dd>na garagem, trocar a aba</dd>
+          <dt>Arrastar</dt><dd>girar a câmera da garagem</dd>
+          <dt>W A S D ou setas</dt><dd>acelerar, frear e virar</dd>
+          <dt>Shift</dt><dd>nitro</dd>
+          <dt>Espaço</dt><dd>freio de mão; na arrancada, trocar de marcha (E também serve)</dd>
+          <dt>C</dt><dd>segurar para olhar para trás</dd>
+          <dt>H</dt><dd>buzinar</dd>
+          <dt>F</dt><dd>piscar o farol; colado em um rival na cidade, desafiar</dd>
+          <dt>L</dt><dd>mostrar ou esconder o traçado</dd>
+          <dt>J</dt><dd>abrir ou fechar as missões</dd>
+          <dt>M</dt><dd>dirigindo, abrir ou fechar o mapa: a rolagem aproxima, arrastar move e o clique marca o destino</dd>
+          <dt>M e N</dt><dd>na garagem, ligar ou desligar a música e pular para a próxima</dd>
+          <dt>R</dt><dd>voltar para a pista</dd>
+          <dt>T</dt><dd>na cidade, trocar o destino</dd>
+          <dt>Enter</dt><dd>na garagem, comprar ou sair; na cidade, entrar no evento; no resultado, correr de novo</dd>
+          <dt>Esc</dt><dd>abrir o menu; dirigindo, também pausa</dd>
+          <dt>Controle</dt><dd>funciona junto com o teclado e o mouse: a lista dos botões está em Configurações</dd>
+        </dl>
+      </details>
+      <span id="padbar"><kbd data-pad="LB"></kbd> <kbd data-pad="RB"></kbd> aba <kbd>↑</kbd> <kbd>↓</kbd> linha <kbd>←</kbd> <kbd>→</kbd> opção</span><button id="totasks"><kbd data-pad="Y">J</kbd> Missões</button><button id="tomenu"><kbd data-pad="Menu">Esc</kbd> Menu</button>
+    </div>
+  </div>
+</div>
+<dialog id="pause" aria-label="Menu">
+  <section class="root" data-panel="title" hidden><h1 class="logo"><svg viewBox="-4 -14 640 128" role="img" aria-label="NoLine"><defs><linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="400" y1="0" x2="660" y2="0"><stop stop-color="#ffc53d"/><stop offset="1" stop-color="#ffc53d" stop-opacity="0"/></linearGradient></defs><g fill="none" stroke-width="17" stroke-linejoin="round" transform="skewX(-12) translate(22 0)"><path pathLength="1" stroke="#fff" d="M0 100V0L58 100V0"/><path pathLength="1" stroke="#fff" d="M110 32h6q24 0 24 24v20q0 24-24 24h-6q-24 0-24-24V56q0-24 24-24z"/><path pathLength="1" stroke="#ffc53d" d="M172 0V100H222"/><path pathLength="1" stroke="#ffc53d" d="M242 108V32M242 16V-2"/><path pathLength="1" stroke="#ffc53d" d="M272 108V56q0-24 24-24h2q24 0 24 24V108"/><path pathLength="1" stroke="url(#fade)" d="M352 68h54V56q0-24-24-24h-6q-24 0-24 24v20q0 24 24 24H470C530 100 540 58 600 58H680"/></g></svg></h1>
+    <button id="play"><span>Jogar</span><small data-hint="play"></small></button><button data-open="tasks"><span>Missões</span><small data-hint="tasks"></small></button><button data-open="config"><span>Configurações</span><small data-hint="config"></small></button><button data-open="saves" id="tsaves"><span>Perfis</span><small data-hint="saves"></small></button><button data-open="end" id="tend" hidden><span>Sua carreira</span><small data-hint="end"></small></button><button data-open="credits"><span>Créditos</span><small data-hint="credits"></small></button>
+    <p id="mudo">Para ligar o som, clique ou aperte uma tecla do teclado uma vez. O navegador só libera assim.</p>
+    <p class="keys"><span><kbd>↑</kbd> <kbd>↓</kbd> escolher</span><span><kbd data-pad="A">Enter</kbd> abrir</span><span><kbd data-pad="B">Esc</kbd> fechar</span></p><ul class="facts"></ul></section>
+  <section class="root" data-panel="main"><h2>Pausa</h2><p id="pwhere"></p>
+    <button id="resume"><span>Continuar</span><small data-hint="resume"></small></button><button data-open="tasks"><span>Missões</span><small data-hint="tasks"></small></button><button data-open="map"><span>Mapa</span><small data-hint="map"></small></button><button data-open="config"><span>Configurações</span><small data-hint="config"></small></button><button id="quit"><span>Sair da corrida</span><small data-hint="quit"></small></button>
+    <p class="keys"><span><kbd>↑</kbd> <kbd>↓</kbd> escolher</span><span><kbd data-pad="A">Enter</kbd> abrir</span><span><kbd data-pad="B">Esc</kbd> fechar</span></p><ul class="facts"></ul></section>
+  <section class="root" data-panel="end" hidden><h1 id="etitle"></h1><p id="ewhy"></p><table id="estats"></table><ul id="eleft"></ul><p id="esince"></p>
+    <button id="ecrown"><span></span><small></small></button>
+    <button id="eplay"><span>Continuar jogando</span><small data-hint="eplay"></small></button><button data-open="credits"><span>Créditos</span><small data-hint="credits"></small></button></section>
+  <section class="page" data-panel="tasks" hidden><header><button class="back" data-open="main">Voltar <kbd data-pad="B">Esc</kbd></button><h2>Missões</h2></header>
+    <div class="body"><div id="kside"><div id="know"><small id="ktag"></small><b id="kname"></b><p id="kwhy"></p><button id="kgo">Ir para lá</button></div>
+      <ol id="kpath" aria-label="Caminho da carreira"></ol><p id="kstars"></p></div><div id="klist"></div></div></section>
+  <section class="page" data-panel="map" hidden><header><button class="back" data-open="main">Voltar <kbd data-pad="B">Esc</kbd></button><h2>Mapa</h2></header><div class="body">
+    <canvas id="big" role="img" aria-label="Mapa da cidade com os eventos. As setas movem, mais e menos aproximam"></canvas>
+    <div id="mside"><b id="mname" aria-live="polite"></b><p id="minfo"></p><b id="mgoal"></b><p id="mkey" data-pad="Leve a mira a um evento ou a qualquer lugar e aperte A para marcar o destino. A em cima do marcador tira. X passa para o próximo evento.">Clique em um evento ou em qualquer lugar para marcar o destino. Clique no marcador para tirar. T passa para o próximo evento.</p>
+      <div class="row" id="mzoom"><button id="zoomout" aria-label="Afastar">−</button><button id="zoomin" aria-label="Aproximar">+</button><span data-pad="LT afasta, RT aproxima">Role para aproximar e arraste para mover</span></div>
+      <ul><li class="way" style="--c:#ffc53d">Seu caminho</li><li style="--c:#ff2e93">Corrida</li><li style="--c:#35d0ff">Contra o relógio</li><li style="--c:#5dffa0">Traçado perfeito</li><li style="--c:#5a8cff">Desafio de curva</li><li style="--c:#a9dcff">Prova na chuva</li><li style="--c:#e6ff3d">Arrancada</li><li style="--c:#ff7a1a">Duelo com o chefe</li><li style="--c:#ffffff">A Última Volta</li><li class="cam" style="--c:#b98cff">Radar</li><li style="--c:#ffc53d">Garagem</li><li style="--c:#c8ff4d">Seu marcador</li><li style="--c:#59607a">Evento fechado</li><li class="foe" style="--c:#ff2e93">Rival na rua</li><li style="--c:#ff3b30">Fuga</li><li class="foe" style="--c:#4d9dff">Polícia</li></ul></div></div></section>
+  <section class="page" data-panel="config" hidden><header><button class="back" data-open="main">Voltar <kbd data-pad="B">Esc</kbd></button><h2>Configurações</h2></header>
+    <div class="body">
+    <div id="cgrid"><fieldset><legend>Imagem</legend>
+      <div class="opt tall"><span id="cql">Qualidade</span><div class="row" id="cquality" role="group" aria-labelledby="cql"><button id="cauto" value="">Automática</button><button value="0.35">Mínima</button><button value="0.5">Baixa</button><button value="0.75">Média</button><button value="1">Alta</button></div></div>
+      <div class="opt"><label for="cblur">Borrão de movimento</label><input id="cblur" type="checkbox"></div>
+      <div class="opt"><label for="cmotion">Câmera reage à velocidade</label><input id="cmotion" type="checkbox"></div>
+      <div class="opt"><label for="cfull">Tela cheia</label><input id="cfull" type="checkbox"></div>
+    </fieldset>
+    <fieldset><legend>Som</legend>
+      <div class="opt"><label for="csound">Carro e efeitos</label><input id="csound" type="range" min="0" max="1" step="0.05"><output for="csound"></output></div>
+      <div class="opt"><label for="cmusic">Música da garagem</label><input id="cmusic" type="range" min="0" max="1" step="0.05"><output for="cmusic"></output></div>
+    </fieldset>
+    <fieldset><legend>Cidade</legend>
+      <div class="opt"><label for="chour">Horário</label><select id="chour"><option value="auto">Passa sozinho</option><option value="tarde">Sempre pôr do sol</option><option value="noite">Sempre noite</option><option value="madrugada">Sempre madrugada</option><option value="manha">Sempre amanhecer</option></select></div>
+      <div class="opt"><label for="cweather">Clima</label><select id="cweather"><option value="auto">Muda sozinho</option><option value="limpo">Sempre céu limpo</option><option value="garoa">Sempre chuva fina</option><option value="temporal">Sempre temporal</option><option value="neblina">Sempre neblina</option></select></div>
+    </fieldset>
+    <fieldset><legend>Corrida</legend>
+      <div class="opt"><label for="cguide">Traçado ideal no chão</label><input id="cguide" type="checkbox"></div>
+      <div class="opt"><label for="cghost">Fantasma da melhor volta</label><input id="cghost" type="checkbox"></div>
+      <div class="opt"><label for="crumble">Vibração do controle</label><input id="crumble" type="checkbox"></div>
+    </fieldset>
+    <fieldset><legend>Seu progresso</legend>
+      <div class="opt tall"><div class="row"><button id="csave">Salvar cópia</button><button id="copen">Abrir cópia</button><input id="cfile" type="file" accept=".json,application/json" hidden></div></div>
+      <div id="cnote"><p id="ctext" aria-live="polite">O progresso fica só neste navegador e some se você limpar os dados dele. A cópia é um arquivo que guarda dinheiro, carros, peças, medalhas e recordes do perfil em uso.</p><button id="cswap" hidden>Trocar pelo da cópia</button></div>
+    </fieldset>
+    </div><fieldset id="ckeys"><legend>Teclado</legend></fieldset>
+    <fieldset id="cpad"><legend>Controle</legend><p>Ligue pelo cabo ou por Bluetooth e aperte qualquer botão. Ele funciona junto com o teclado e o mouse.</p><dl><div><dt>RT</dt><dd>acelerar</dd></div><div><dt>LT</dt><dd>frear</dd></div><div><dt>Analógico_esquerdo</dt><dd>virar</dd></div><div><dt>A</dt><dd>nitro; nos menus, escolher; na garagem, comprar ou sair</dd></div><div><dt>B</dt><dd>freio de mão; nos menus, voltar; na garagem, desistir da peça em prova</dd></div><div><dt>X</dt><dd>entrar no evento; na arrancada, trocar de marcha (RB também); na garagem, test-drive</dd></div><div><dt>Y</dt><dd>voltar para a pista; na garagem, missões</dd></div><div><dt>LB</dt><dd>segurar para olhar para trás</dd></div><div><dt>RB</dt><dd>piscar o farol; colado em um rival na cidade, desafiar</dd></div><div><dt>LB RB</dt><dd>na garagem, trocar a aba; nos menus, trocar a página</dd></div><div><dt>L3</dt><dd>buzinar (apertar o analógico esquerdo); na garagem, ligar ou desligar a música</dd></div><div><dt>↑</dt><dd>abrir o mapa; no mapa, LT e RT afastam e aproximam</dd></div><div><dt>↓</dt><dd>abrir as missões</dd></div><div><dt>→</dt><dd>na cidade, trocar o destino</dd></div><div><dt>←</dt><dd>mostrar ou esconder o traçado</dd></div><div><dt>Menu</dt><dd>pausar</dd></div><div><dt>View</dt><dd>abrir o mapa; na garagem, corrida rápida</dd></div><div><dt>Analógico_direito</dt><dd>girar a câmera da garagem; nos menus, rolar a página</dd></div></dl></fieldset>
+    </div></section>
+  <section class="page" data-panel="saves" hidden><header><button class="back" data-open="main">Voltar <kbd data-pad="B">Esc</kbd></button><h2>Perfis</h2></header><div class="body">
+    <p>Cada perfil tem dinheiro, carros, peças, medalhas e recordes próprios. As configurações valem para todos. Para guardar um perfil num arquivo, use Salvar cópia, em Configurações.</p><div id="slots"></div></div></section>
+  <section class="page" data-panel="credits" hidden><header><button class="back" data-open="main">Voltar <kbd data-pad="B">Esc</kbd></button><h2>Créditos</h2></header><div class="body">
+    <p>Este jogo usa trabalhos de outras pessoas, adaptados para ele: nos carros, por exemplo, saíram logos e placas, e os nomes são inventados. As marcas citadas aqui são só os títulos originais dos trabalhos; o jogo não tem ligação com elas.</p>
+    <div id="clist">
+      <h3>Carros</h3>
+      <ul>
+        <li><a href="https://sketchfab.com/3d-models/none-ffe1a3a1bcb34e0bb80f1aa41c9edb46" target="_blank" rel="noopener">BMW E34 [stance style]</a>, de Myedsu (Barão '91). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://sketchfab.com/3d-models/none-93fbcf56ebab4be99f00b8b1246b6010" target="_blank" rel="noopener">BBS LM</a>, de Lexyc16 (rodas do Barão '91). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://sketchfab.com/3d-models/dodge-challenger-2c1f18d2f0214cb7a746fc5dd2baeebe" target="_blank" rel="noopener">Dodge CHALLENGER</a>, de Gesy (Bandido V8). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://sketchfab.com/3d-models/porsche-911-930-turbo-1975-de1ffd344c41481892511f7fd332c136" target="_blank" rel="noopener">Porsche 911 (930) Turbo 1975</a>, de Lexyc16 (Kessel Turbo '75). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://sketchfab.com/3d-models/free-1995-fiat-punto-gt-48db6facb4b64e99b60f36b8c01185e1" target="_blank" rel="noopener">1995 Fiat Punto GT</a>, de Karol Miklas, Lionsharp Studios (trânsito). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://sketchfab.com/3d-models/phoenix-455-71-low-poly-model-955edc733c6d44fabc0ad7c246a15896" target="_blank" rel="noopener">Phoenix 455 '71</a>, de Daniel Zhabotinsky. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://sketchfab.com/3d-models/none-aeed89c97d8e4c95b115875064aaa1fd" target="_blank" rel="noopener">Nissan Skyline</a>, de soujagah (Raijin '99). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://sketchfab.com/3d-models/none-d9485f5360224e9dbaafd24b2eec0f1a" target="_blank" rel="noopener">130</a>, de mononofu (Kaze '79). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://sketchfab.com/3d-models/none-0789ab2ece9442de94b3c41595e0ecbd" target="_blank" rel="noopener">Datsun 280Z</a>, de Martin Trafas (Kaze S). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5" target="_blank" rel="noopener">Generic passenger car pack</a>, de Comrade1280. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://sketchfab.com/3d-models/generic-civil-service-vehicles-pack-8ff2a13f30914932a70c7950cfa58465" target="_blank" rel="noopener">Generic civil service vehicles pack</a>, de Comrade1280 (trânsito). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://sketchfab.com/3d-models/corvette-stingray-edabade6d6074197ba73a52809e398a4" target="_blank" rel="noopener">Corvette Stingray</a>, de Harri3D (Arraia V8). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://sketchfab.com/3d-models/fictional-supercar-v12-goblin-0a20e49ad5774d778567cb5c3f345786" target="_blank" rel="noopener">Fictional supercar - V12 Goblin</a>, de ollitei. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://sketchfab.com/3d-models/none-b309fd3321104879b353ab3ffe66baf2" target="_blank" rel="noopener">RED VORTEX - Premium Hypercar</a>, de Arif | 3D Assets, com menos triângulos e sem interior (Vortex). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://sketchfab.com/3d-models/generic-supercar-cheetah-f5420af7b30c4e8c874be33cc58724f2" target="_blank" rel="noopener">Generic Supercar "Cheetah"</a>, de mk2design. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://sketchfab.com/3d-models/none-128691a403ec4dd5af28c2e7c9037a3a" target="_blank" rel="noopener">Lolita '91</a>, de Daniel Zhabotinsky (Brisa '91). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://sketchfab.com/3d-models/none-97b15b067111443ebe05840137b49c65" target="_blank" rel="noopener">Asti Stradale '89</a>, de Daniel Zhabotinsky. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://sketchfab.com/3d-models/none-82fd2008ce304df688ec4dfcd42d41ce" target="_blank" rel="noopener">Roadster '00</a>, de Daniel Zhabotinsky. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://sketchfab.com/3d-models/saba-v12-95-low-poly-model-3ab977050c334c13b6abb5de078b4957" target="_blank" rel="noopener">Saba V12 '95</a>, de Daniel Zhabotinsky. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://sketchfab.com/3d-models/cheetah-84-low-poly-model-c967ab4abbc54ae4b7933fd81a86c99c" target="_blank" rel="noopener">Cheetah '84</a>, de Daniel Zhabotinsky. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://sketchfab.com/3d-models/thunderbolt-96-low-poly-model-25a4ff2002834ec1b4441c57ecd7ca9f" target="_blank" rel="noopener">Thunderbolt '96</a>, de Daniel Zhabotinsky. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://sketchfab.com/3d-models/generic-toyama-xr-sedan-a161542c38ac44fca3b1c283f6d986bb" target="_blank" rel="noopener">Generic Toyama XR Sedan</a>, de mk2design. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://sketchfab.com/3d-models/nfr-90-low-poly-model-776078e51fbe4ec9addbe45ba13e1aad" target="_blank" rel="noopener">NFR '90</a>, de Daniel Zhabotinsky. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://sketchfab.com/3d-models/generic-coupe-azura-2e1a3699de7e4f688d328dc005ef1aac" target="_blank" rel="noopener">Generic Coupe "Azura"</a>, de mk2design. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://sketchfab.com/3d-models/kiri-86-low-poly-model-5c17c582ef9549798f694b660feea42a" target="_blank" rel="noopener">Kiri '86</a>, de Daniel Zhabotinsky. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://sketchfab.com/3d-models/alloy-wheel-rims-free-5e04d32fcb174e3b882857168ddb2059" target="_blank" rel="noopener">Alloy Wheel Rims (Free)</a>, de Imagigoo. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://sketchfab.com/3d-models/free-sport-tire-pack-by-sdc-07ffafa14c0348738edff992999511f9" target="_blank" rel="noopener">[FREE] Sport Tire Pack - by SDC</a>, de SDC PERFORMANCE™️. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+      </ul>
+      <h3>Ruas, árvores e objetos</h3>
+      <ul>
+        <li><a href="https://sketchfab.com/3d-models/road-modular-74f74f8569ac410f80266d3f1603bffd" target="_blank" rel="noopener">Road Modular</a>, de golukumar. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://sketchfab.com/3d-models/none-65da19fc1a4449a988f8dbaf2513ae59" target="_blank" rel="noopener">Gravel Rally tree pack</a>, de deni_spa. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://sketchfab.com/3d-models/various-forest-assets-pack-cf138b8eb2d340cda643ed59f824989c" target="_blank" rel="noopener">Various Forest Assets Pack</a>, de Dari. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://sketchfab.com/3d-models/street-asset-pack-f3eb47d02e2e4ab290e66752fa354b48" target="_blank" rel="noopener">Street Asset Pack</a>, de vmatthew. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://github.com/microsoft/Microsoft-Rocketbox" target="_blank" rel="noopener">Microsoft Rocketbox</a>, © 2020 Microsoft (pessoas nas calçadas). <a href="cenario/jogo/pessoas-LICENCA.txt" target="_blank" rel="noopener">Licença MIT</a></li>
+        <li><a href="https://sketchfab.com/3d-models/industrial-asset-pack-free-94c5011772a84e8791779b342467f245" target="_blank" rel="noopener">Industrial asset pack (Free)</a>, de ForevereQ. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+      </ul>
+      <h3>Sons de motor</h3>
+      <ul>
+        <li><a href="https://freesound.org/s/457733/" target="_blank" rel="noopener">Audi R8 Idling Reving Backfire</a>, de Jonas_Jocys (Cheetah '84 e Saba V12). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://freesound.org/s/772802/" target="_blank" rel="noopener">Porsche 911 revving engine</a>, de jerry.berumen (Kessel Turbo '75 e carro de trânsito). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://freesound.org/s/564373/" target="_blank" rel="noopener">Lambo Start Up Sound</a>, de JaimeLopes (Saba V12). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/760645/" target="_blank" rel="noopener">Dodge Challenger SRT</a>, de JorisDJN (Bandido e Phoenix). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/157142/" target="_blank" rel="noopener">idle</a>, de cr4sht3st (Phoenix). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/194701/" target="_blank" rel="noopener">skyline int drive skids 015</a>, de martian (marcha lenta do Kiri '86). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/496171/" target="_blank" rel="noopener">Import car revs on Chassis Dyno with Turbo</a>, de editboy23 (Kiri '86, Raijin '99, Kaze '79 e Thunderbolt '96). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/112075/" target="_blank" rel="noopener">Lambo idle and rev</a>, de cheesepuff (V12 Goblin e Cheetah GT). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/273334/" target="_blank" rel="noopener">WRX - Exhaust sounds</a>, de ulose2piranha (Toyama XR e Asti Stradale). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/183654/" target="_blank" rel="noopener">DynoJet Scion FR-S</a>, de dezoris (Toyama XR, Azura, NFR '90, Asti Stradale e Turbinho). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/614700/" target="_blank" rel="noopener">E-type Jaguar, car engine, rev, idle ,mono.wav</a>, de Dan_AudioFile (Kaze '79 e Kaze S). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://freesound.org/s/415276/" target="_blank" rel="noopener">BMWM3_01</a>, de ikbenraar (Barão '91, Kaze S e carro de trânsito). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://freesound.org/s/151877/" target="_blank" rel="noopener">Car - Start and Revving</a>, de manychefsbroth (Roadster '00). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://freesound.org/s/592413/" target="_blank" rel="noopener">FR- Car engine, start, revs lots, exhaust.wav</a>, de Dan_AudioFile (Brisa '91). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://freesound.org/s/232272/" target="_blank" rel="noopener">Idle and Rev - Engine.wav</a>, de wikusv (Vortex). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://freesound.org/s/399159/" target="_blank" rel="noopener">Ford GT Engine.wav</a>, de goochiano (Arraia V8). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+      </ul>
+      <h3>Sons da cidade e do carro</h3>
+      <p>Gravações de verdade, cortadas e niveladas para o jogo.</p>
+      <ul>
+        <li><a href="https://freesound.org/s/572530/" target="_blank" rel="noopener">180912 Night city rumble quiet distant traffic roof urban residential TORONTO.flac</a>, de TRP (cidade ao longe). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/453496/" target="_blank" rel="noopener">neon sign buzz hum stereo close lowcut to taste9.flac</a>, de kyles (letreiros). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/588363/" target="_blank" rel="noopener">FACTORY 2.wav</a>, de indieground (fábrica). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/660455/" target="_blank" rel="noopener">WL EXT BG BURBU AUGUSTA LIGHT.wav</a>, de Castleguard (gente na calçada). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/479579/" target="_blank" rel="noopener">R29-36-Chinese Voices Mongol Market.wav</a>, de craigsmith (gente em Chinatown). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/535076/" target="_blank" rel="noopener">highway ambience</a>, de Lowcat_Sound (Via Expressa). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/380651/" target="_blank" rel="noopener">Light rain on street.wav</a>, de BonnyOrbit (chuva). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/9413/" target="_blank" rel="noopener">rain_on_car_roof.flac</a>, de 833-45 (chuva na lataria). <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a></li>
+        <li><a href="https://freesound.org/s/145231/" target="_blank" rel="noopener">Strong wind in trees</a>, de alanmckinney (vento nas árvores). <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a></li>
+        <li><a href="https://freesound.org/s/531015/" target="_blank" rel="noopener">Ocean Waves.wav</a>, de Noted451 (mar). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/175020/" target="_blank" rel="noopener">AMBIENCE NIGHT FIELD CRICKET 01.wav</a>, de sengjinn (grilos). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/71739/" target="_blank" rel="noopener">Chrysler LHS tire squeal 04 (04-25-2009).wav</a>, de audible-edge (pneu cantando). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/685078/" target="_blank" rel="noopener">Car driving in highway with muffled wind on front window open, recorded from the inside in 29 Palms</a>, de felix.blume (vento no carro). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/612011/" target="_blank" rel="noopener">inside car 90 km asphalt 190710_0056.wav</a>, de klankbeeld (pneu no asfalto). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://freesound.org/s/425529/" target="_blank" rel="noopener">cars in motion wet asphalt passby fast whoosh following mono 8040.wav</a>, de Soundholder (pneu na água). <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a></li>
+        <li><a href="https://freesound.org/s/843897/" target="_blank" rel="noopener">Air Blow Gun</a>, de j_soundeffects (nitro). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://freesound.org/s/58202/" target="_blank" rel="noopener">car horn.wav</a>, de THE_bizniss (buzina). <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a></li>
+        <li><a href="https://freesound.org/s/156869/" target="_blank" rel="noopener">Police siren.mp3</a>, de MultiMax2121 (viatura). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/445344/" target="_blank" rel="noopener">Ambulance siren</a>, de stereobrother (ambulância). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/377125/" target="_blank" rel="noopener">Fire-truck large.WAV</a>, de Sandermotions (bombeiros). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://freesound.org/s/785213/" target="_blank" rel="noopener">AMBEmrg_City Police Distant 01_KVV AUDIO_FREE</a>, de KVV_Audio (sirene ao longe). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://freesound.org/s/574394/" target="_blank" rel="noopener">Siren distant comes to a stop city Saint John 191003.flac</a>, de TRP (sirene ao longe). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/341866/" target="_blank" rel="noopener">ChurchBellKonstanz.wav</a>, de edschaefer (igreja). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/352374/" target="_blank" rel="noopener">Cruise Ship Horn, 3x</a>, de Kinoton (navio). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/208714/" target="_blank" rel="noopener">ship horn.wav</a>, de monotraum (navio). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/202917/" target="_blank" rel="noopener">Tawny Owl - Male</a>, de sean.townsend (coruja). <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a></li>
+        <li><a href="https://freesound.org/s/426276/" target="_blank" rel="noopener">Early Morning Birds at a Fazenda in Goiás, Brazil</a>, de marc.om (pássaros). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/396634/" target="_blank" rel="noopener">clank 1.wav</a>, de dbspin (metal na fábrica). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/686649/" target="_blank" rel="noopener">Clang</a>, de ominouswhoosh (metal na fábrica). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/477846/" target="_blank" rel="noopener">short-gas-leak.wav</a>, de Astounded (vapor). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/131934/" target="_blank" rel="noopener">Slips air release v1</a>, de mcpable (vapor). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/136462/" target="_blank" rel="noopener">Train air release between cars - hit.wav</a>, de Singular_Estudio (vapor). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/440865/" target="_blank" rel="noopener">Angry big dog barking - Far [d15].wav</a>, de v23 (cachorro). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/54545/" target="_blank" rel="noopener">distant_dog.wav</a>, de Heigh-hoo (cachorro). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/353416/" target="_blank" rel="noopener">Seagull on beach</a>, de squashy555 (gaivotas). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/641227/" target="_blank" rel="noopener">Chinese People Talking In Chinatown.m4a</a>, de DoeRoo (conversa em Chinatown). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://freesound.org/s/399656/" target="_blank" rel="noopener">sfx_thunder blast.wav</a>, de bajko (trovão perto). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/360328/" target="_blank" rel="noopener">Thunder, Very Close, Rain, A.wav</a>, de InspectorJ (trovão perto). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://freesound.org/s/347562/" target="_blank" rel="noopener">Distant Thunder Clap_Gentle.wav</a>, de mikala_oidua (trovão ao longe). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/101948/" target="_blank" rel="noopener">Dry Thunder3.wav</a>, de juskiddink (trovão ao longe). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://freesound.org/s/176215/" target="_blank" rel="noopener">TRANSPORTATION CAR PASS BY 01.wav</a>, de sengjinn (carro passando). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/592388/" target="_blank" rel="noopener">Car Crash (with Glass)</a>, de magnuswaker (batida). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/237375/" target="_blank" rel="noopener">Car Crash</a>, de squareal (batida). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/118243/" target="_blank" rel="noopener">Column Gear Select Up (mono).wav</a>, de E-Audio (câmbio). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/360329/" target="_blank" rel="noopener">Camera Shutter, Fast, A.wav</a>, de InspectorJ (radar). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://freesound.org/s/422079/" target="_blank" rel="noopener">single firework.wav</a>, de johnnyguitar01 (fogos). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/455453/" target="_blank" rel="noopener">Single Firework</a>, de richwise (fogos). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/349398/" target="_blank" rel="noopener">Air Impact Wrench</a>, de sevenbsb (chave de impacto). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/202531/" target="_blank" rel="noopener">cash drawer and receipt.wav</a>, de kalisemorrison (caixa registradora). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/440499/" target="_blank" rel="noopener">Light Switch Turn Off Sound</a>, de ChrisTutorials (menus). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/345485/" target="_blank" rel="noopener">Microwave (button)</a>, de Braxen (contagem). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/131930/" target="_blank" rel="noopener">Industrial Air Horn</a>, de mcpable (largada). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/879808/" target="_blank" rel="noopener">Service Bell Ding</a>, de Qvantor (destino e metas). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/221568/" target="_blank" rel="noopener">cheering and clapping crowd 1</a>, de AlaskaRobotics (vitória). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/511424/" target="_blank" rel="noopener">IR_5th &amp; Bangs ST. 02.wav</a>, de snapssound (eco da rua). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://freesound.org/s/175363/" target="_blank" rel="noopener">Concrete Tunnel 05</a>, de recordinghopkins (eco do túnel). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+      </ul>
+      <h3>Música e programação</h3>
+      <ul>
+        <li><a href="https://freemusicarchive.org/music/beat-mekanik/single/autonymous/" target="_blank" rel="noopener">Autonymous</a>, de Beat Mekanik (música da garagem). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://freemusicarchive.org/music/beat-mekanik/single/only-now/" target="_blank" rel="noopener">Only Now</a>, de Beat Mekanik (música da garagem). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://freemusicarchive.org/music/darkfluxx/single/a-step-closermp3/" target="_blank" rel="noopener">A Step Closer</a>, de Darkfluxx (música da garagem). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://incompetech.com/music/royalty-free/music.html" target="_blank" rel="noopener">Thinking Out Loud</a>, de Kevin MacLeod, incompetech.com (música da garagem). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li>Imagem 3D: <a href="https://threejs.org/" target="_blank" rel="noopener">Three.js</a>, licença MIT.</li>
+      </ul>
+    </div></div></section>
+</dialog>
+<script type="module" src="main.js"></script>
+</body>
+</html>
