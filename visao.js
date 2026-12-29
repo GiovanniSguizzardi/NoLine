@@ -9,8 +9,8 @@ export function createView(floor = 0) { // floor = o chão mais baixo do mapa
     light(x, y, z) { const a = -x / y, b = -z / y; if (Math.hypot(a - fall[0], b - fall[1]) > 0.02) { fall[0] = a; fall[1] = b; at[0] = Infinity; } }, // para onde a luz aponta, visto do chão; o sol muda ao longo da noite
     // câmera do Three.js já posicionada. Sem projectionMatrix (câmera de seis lados), tudo conta como visto. Devolve se a conta precisa ser refeita
     aim(cam) {
-      const v = cam.matrixWorldInverse.elements, w = cam.matrixWorld.elements, p = cam.projectionMatrix?.elements, d = [v[0], v[4], v[8], v[2], v[6], v[10]], was = all; all = !p;
-      if (all) { at[0] = Infinity; return true; }
+      const p = cam.projectionMatrix?.elements, was = all; all = !p; if (all) { at[0] = Infinity; return true; }
+      const v = cam.matrixWorldInverse.elements, w = cam.matrixWorld.elements, d = [v[0], v[4], v[8], v[2], v[6], v[10]];
       if (!was && Math.hypot(w[12] - at[0], w[13] - at[1], w[14] - at[2]) < STEP && [0, 3].every(i => d[i] * dir[i] + d[i + 1] * dir[i + 1] + d[i + 2] * dir[i + 2] > Math.cos(TURN)) && Math.abs(p[0] / open[0] - 1) < ZOOM && Math.abs(p[5] / open[1] - 1) < ZOOM) return false;
       at[0] = w[12]; at[1] = w[13]; at[2] = w[14]; dir.set(d); open[0] = p[0]; open[1] = p[5];
       const row = i => [0, 1, 2, 3].map(c => p[i] * v[c * 4] + p[i + 4] * v[c * 4 + 1] + p[i + 8] * v[c * 4 + 2] + p[i + 12] * v[c * 4 + 3]), [x, y, z, k] = [0, 1, 2, 3].map(row);

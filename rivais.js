@@ -1,4 +1,5 @@
 // Rivais soltos pela cidade: um deles passeia pelas ruas; colando nele e piscando o farol começa o desafio, e ganha quem abrir distância. Lógica pura, testada em rivais.test.mjs
+import { diz } from './idioma.js';
 import { DT, TUNES, upgrade, clamp, createWorld, step, autopilot, locate } from './sim.js';
 import { RIVALS, KIT, GROW } from './corrida.js';
 import { nearest, roam, trackBy } from './cidade.js';
@@ -8,9 +9,9 @@ export const GAP = 200, LIMIT = 120, READY = 1.8; // metros para vencer, segundo
 export const REACH = 38; // até onde o farol chama a atenção
 export const PURSE = [1200, 1800, 2600, 3400, 4500]; // prêmio por nível da carreira
 export const LINES = {
-  Navalha: { yes: 'Piscou, agora aguenta.', win: 'Achou uma brecha. Não acostuma.', lose: 'Sumi do seu retrovisor. E do para-brisa.' },
-  Neblina: { yes: 'Vamos ver até onde você enxerga.', win: 'Você apareceu do nada.', lose: 'Procurou e só achou neblina.' },
-  Faísca: { yes: 'Até que enfim! Bora!', win: 'Queimei a largada e o resto também.', lose: 'Rápido demais para você!' },
+  Navalha: { yes: diz('Piscou, agora aguenta.'), win: diz('Achou uma brecha. Não acostuma.'), lose: diz('Sumi do seu retrovisor. E do para-brisa.') },
+  Neblina: { yes: diz('Vamos ver até onde você enxerga.'), win: diz('Você apareceu do nada.'), lose: diz('Procurou e só achou neblina.') },
+  Faísca: { yes: diz('Até que enfim! Bora!'), win: diz('Queimei a largada e o resto também.'), lose: diz('Rápido demais para você!') },
 };
 const STEP = 4, HALF = 7, ROOM = HALF - 1.3, KEEP = -3.4, CRUISE = 14; // metros entre pontos do caminho, meia rua, onde cabe o carro, faixa da direita e m/s de passeio
 
@@ -106,7 +107,7 @@ export function stepRival(r, cars, foe, marks, chase = false) {
 }
 
 // Dá para desafiar? '' = sim; senão, o que falta
-export const offer = (r, me) => Math.abs(r.w.y - me.y) > 3 || apart(r.w, me) > REACH ? null : headed(r.w, me) < 0.3 ? 'Siga na mesma direção' : Math.abs(r.w.vx - me.vx) > 15 ? 'Ande na velocidade dele' : '';
+export const offer = (r, me) => Math.abs(r.w.y - me.y) > 3 || apart(r.w, me) > REACH ? null : headed(r.w, me) < 0.3 ? diz('Siga na mesma direção') : Math.abs(r.w.vx - me.vx) > 15 ? diz('Ande na velocidade dele') : '';
 export const startDuel = (r, me) => ({ r, clock: -READY, mine: along(me, r.w) < 0, gap: 0, over: null }); // mine = o jogador está na frente
 // Quem está na frente só troca quando um passa pelo outro, na mesma direção. over = 'win' | 'lose'
 export function stepDuel(d, me) {

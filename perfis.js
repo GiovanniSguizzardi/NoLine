@@ -14,7 +14,18 @@ export const activeOf = box => { const n = Number(box.getItem(ACTIVE)); return S
 // O que mostrar de cada um; valores estranhos viram zero, e quem confere de verdade é o jogo, ao abrir
 export function summary(box) {
   const read = k => { try { return JSON.parse(box.getItem(k)); } catch { return null; } }, num = v => Number.isFinite(v) && v > 0 ? v : 0, shop = read('ucg-loja'), done = read('ucg-carreira'), stars = Object.values(done ?? {}).reduce((t, v) => t + ([1, 2, 3].includes(v) ? v : 0), 0);
-  return { used: !!shop || stars > 0, money: Math.round(num(shop?.money)), cars: Array.isArray(shop?.cars) ? new Set(shop.cars).size : 1, stars, car: read('ucg-car'), time: num(read('ucg-numeros')?.time) };
+  return { saved: num(read('ucg-salvo')), used: !!shop || stars > 0, money: Math.round(num(shop?.money)), cars: Array.isArray(shop?.cars) ? new Set(shop.cars).size : 1, stars, car: read('ucg-car'), time: num(read('ucg-numeros')?.time) };
+}
+
+// O que já está gravado e o que ainda não. Provas, desafios, radares, fugas e compras gravam na hora; o que se roda pela cidade (tally) espera o próximo salvamento.
+// rest() = [[chave, valor], ...] que vai junto; at = hora do último salvamento
+export function createKeeper(store, tally, rest) {
+  let kept = structuredClone(tally), at = store.get('ucg-salvo') || 0;
+  return {
+    get at() { return at; }, get time() { return tally.time - kept.time; }, get meters() { return tally.meters - kept.meters; },
+    save(now = Date.now()) { const ok = [...rest(), ['ucg-numeros', tally], ['ucg-salvo', now]].every(([k, v]) => store.set(k, v) !== false); if (ok) { kept = structuredClone(tally); at = now; } return ok; }, // false = o navegador não gravou
+    undo() { Object.assign(tally, structuredClone(kept)); },
+  };
 }
 
 // O perfil em uso nesta aba. Sem armazenamento no navegador, local = null e o jogo vale só nesta sessão

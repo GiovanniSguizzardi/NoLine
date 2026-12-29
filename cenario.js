@@ -1,5 +1,6 @@
 // Cenário: a cidade à noite, a Serra, a Orla, o Centro Histórico, a Zona Industrial, a Via Expressa, os pontos de evento e a decoração de cada circuito.
 // Asfalto, calçada e objetos de rua vêm do pacote Road Modular (golukumar, CC BY), em cenario/jogo/.
+import { diz } from './idioma.js';
 import * as THREE from 'three';
 import { createView } from './visao.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -64,8 +65,8 @@ const roadMat = (map, v = 36, k = 0.8) => grain(damp(new THREE.MeshLambertMateri
 // Montar a cidade leva alguns segundos. A garagem não espera: a cidade é feita aos pedaços, com a tela livre entre um e outro.
 // Devolve logo o que os outros guardam (pontos, luzes, ar); o resto chega com "ready". rush() = alguém está esperando: sem pausas
 export function createScenery(scene, first) { // first = o que vem antes: o primeiro carro na garagem
-  let since = performance.now(), hurry = false; const breathe = () => hurry || performance.now() - since < 10 ? null : new Promise(r => { const go = () => { since = performance.now(); r(); }; document.hidden ? setTimeout(go) : requestAnimationFrame(() => setTimeout(go)); });
-  const out = { spots: [{ home: true, at: HOME, name: 'Garagem', color: '#ffc53d' }, ...EVENTS.map(e => ({ event: e, at: e.at, name: typeOf(e).name, color: typeOf(e).color })), ...ESCAPES], gates: {}, lamps: [], air: {}, rush: () => { hurry = true; } };
+  let since = performance.now(), hurry = false; let steps = 0; const breathe = () => (out.onstep?.(++steps), hurry) || performance.now() - since < 10 ? null : new Promise(r => { const go = () => { since = performance.now(); r(); }; document.hidden ? setTimeout(go) : requestAnimationFrame(() => setTimeout(go)); });
+  const out = { spots: [{ home: true, at: HOME, name: diz('Garagem'), color: '#ffc53d' }, ...EVENTS.map(e => ({ event: e, at: e.at, name: typeOf(e).name, color: typeOf(e).color })), ...ESCAPES], gates: {}, lamps: [], air: {}, rush: () => { hurry = true; } };
   out.ready = first.then(() => build(scene, out, breathe)).then(more => Object.assign(out, more)); return out;
 }
 async function build(scene, { spots, gates, lamps, air }, breathe) {
@@ -631,7 +632,7 @@ async function build(scene, { spots, gates, lamps, air }, breathe) {
       for (const e of [1, -1]) { const s = new THREE.Sprite(spark); s.position.set(...on(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([e * (X - 2.4), 5.6, 0], 3))).attributes.position.array); s.scale.setScalar(9); s.renderOrder = 8; s.onBeforeRender = () => { spark.opacity = Math.max(0, 1 - (performance.now() - born) / 450); if (!spark.opacity) flash.visible = false; }; flash.add(s); } flash.visible = false; free3.add(flash);
       gates[r.id] = { flash() { born = performance.now(); spark.opacity = 1; flash.visible = true; }, draw(best, goal) { // painel: recorde à esquerda, o que falta à direita
         const c = map.image, g = c.getContext('2d'), w = c.width, h = c.height; g.fillStyle = '#080914'; g.fillRect(0, 0, w, h); g.textBaseline = 'middle'; g.textAlign = 'center';
-        for (const [x, small, big, color] of [[w * 0.27, 'SEU RECORDE', best ? `${best} km/h` : 'sem marca', '#ffc53d'], [w * 0.73, goal ? 'PRÓXIMA META' : 'META', goal ? `${goal} km/h` : 'completo', goal ? '#c9a8ff' : '#5dffa0']]) { g.font = 'bold 40px Bahnschrift, Arial'; g.fillStyle = '#aab2cc'; g.fillText(small, x, 52); g.font = 'bold 96px Bahnschrift, Arial'; g.fillStyle = color; g.fillText(big, x, 140, w * 0.44); }
+        for (const [x, small, big, color] of [[w * 0.27, diz('SEU RECORDE'), best ? `${best} km/h` : diz('sem marca'), '#ffc53d'], [w * 0.73, goal ? diz('PRÓXIMA META') : diz('META'), goal ? `${goal} km/h` : diz('completo'), goal ? '#c9a8ff' : '#5dffa0']]) { g.font = 'bold 40px Bahnschrift, Arial'; g.fillStyle = '#aab2cc'; g.fillText(small, x, 52); g.font = 'bold 96px Bahnschrift, Arial'; g.fillStyle = color; g.fillText(big, x, 140, w * 0.44); }
         g.fillStyle = '#30344e'; g.fillRect(w / 2 - 2, 30, 4, h - 60); map.needsUpdate = true; } };
     }
     put(mergeGeometries(steel), dark); put(mergeGeometries(glow), violet); put(mergeGeometries(stripes), basic(0xb98cff, { transparent: true, opacity: 0.5, depthWrite: false }), { order: 3 }); }

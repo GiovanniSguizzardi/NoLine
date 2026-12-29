@@ -1,4 +1,5 @@
 // A cidade (sem gráficos): malha de ruas, paredes, circuitos, trânsito, eventos e carreira.
+import { diz } from './idioma.js';
 import { CIRCUIT, TRACK, TUNES, FLEET, DT, clamp, roundedPath, buildTrack, withCar, createWorld, place, step, bounce, BODY, autopilot, speedProfile } from './sim.js';
 import { collide, ranking } from './corrida.js';
 
@@ -14,22 +15,22 @@ export const STREETS = [
 ];
 // ---------- CIRCUITOS: fechados, sempre em cima das ruas ----------
 export const CIRCUITS = {
-  c122: { name: 'Circuito 122', verts: CIRCUIT, start: 170, N: 672 },
-  porto: { name: 'Porto', start: 200, N: 736, verts: [[-200, -460, 26], [-200, 40, 24], [0, 40, 22], [0, -100, 24], [560, -100, 30], [560, -260, 24], [330, -260, 22], [330, -460, 26]] },
-  anel: { name: 'Anel Norte', start: 300, N: 1152, verts: [[-200, -460, 45], [-200, 250, 32], [0, 250, 32], [0, 640, 38], [560, 640, 45], [560, 250, 34], [760, 250, 34], [760, -460, 50]] },
-  serra: { name: 'Serra', start: 260, N: 1136, verts: [[-200, 640, 28], [760, 640, 40], [760, 850, 80], [990, 930, 55], [800, 1090, 26], [1070, 1170, 30], [930, 1350, 60], [670, 1290, 90], [560, 1080, 55], [420, 1290, 60], [270, 1080, 58], [120, 1300, 70], [-90, 1240, 130], [-200, 1000, 170]] },
-  orla: { name: 'Orla', start: 300, N: 800, verts: [[760, -460, 28], [-200, -460, 28], [-200, -640, 160], [-70, -860, 130], [180, -720, 140], [480, -860, 130], [640, -800, 150], [760, -600, 160]] },
-  historico: { name: 'Centro Histórico', start: 1500, N: 608, verts: [[-200, 250, 18], [-320, 250, 16], [-335, 345, 16], [-450, 325, 16], [-470, 220, 16], [-610, 245, 16], [-630, 390, 16], [-520, 430, 16], [-545, 600, 16], [-410, 615, 16], [-395, 500, 16], [-300, 480, 16], [-285, 570, 16], [-200, 570, 18]] },
-  industrial: { name: 'Zona Industrial', start: 300, N: 704, verts: [[760, -260, 22], [1250, -260, 18], [1250, -60, 24], [1030, -60, 18], [1030, 180, 28], [1300, 180, 18], [1300, 430, 20], [760, 430, 30]] },
-  chinatown: { name: 'Chinatown', start: 120, N: 608, verts: [[-262, 40, 17], [-262, -72, 16], [-352, -80, 16], [-340, -212, 17], [-462, -236, 16], [-474, -122, 16], [-566, -104, 16], [-584, -222, 16], [-684, -196, 18], [-676, -34, 17], [-566, -26, 16], [-548, 40, 17]] },
-  via: { name: 'Via Expressa', start: 420, N: 1904, half: 12, wall: 14.5, top: 120, hold: 0.78, lim: 9, verts: [[-720, -900, 200], [-860, -260, 420], [-820, 420, 500], [-680, 760, 260], [-800, 1130, 150], [-640, 1500, 170], [-200, 1660, 260], [220, 1500, 170], [560, 1640, 200], [1260, 1580, 220], [1440, 1220, 180], [1360, 860, 200], [1560, 420, 260], [1500, -340, 500], [1580, -760, 200], [1240, -1010, 170], [900, -980, 200], [640, -1120, 260], [100, -1080, 400], [-300, -1200, 190]] },
+  c122: { name: diz('Circuito 122'), verts: CIRCUIT, start: 170, N: 672 },
+  porto: { name: diz('Porto'), start: 200, N: 736, verts: [[-200, -460, 26], [-200, 40, 24], [0, 40, 22], [0, -100, 24], [560, -100, 30], [560, -260, 24], [330, -260, 22], [330, -460, 26]] },
+  anel: { name: diz('Anel Norte'), start: 300, N: 1152, verts: [[-200, -460, 45], [-200, 250, 32], [0, 250, 32], [0, 640, 38], [560, 640, 45], [560, 250, 34], [760, 250, 34], [760, -460, 50]] },
+  serra: { name: diz('Serra'), start: 260, N: 1136, verts: [[-200, 640, 28], [760, 640, 40], [760, 850, 80], [990, 930, 55], [800, 1090, 26], [1070, 1170, 30], [930, 1350, 60], [670, 1290, 90], [560, 1080, 55], [420, 1290, 60], [270, 1080, 58], [120, 1300, 70], [-90, 1240, 130], [-200, 1000, 170]] },
+  orla: { name: diz('Orla'), start: 300, N: 800, verts: [[760, -460, 28], [-200, -460, 28], [-200, -640, 160], [-70, -860, 130], [180, -720, 140], [480, -860, 130], [640, -800, 150], [760, -600, 160]] },
+  historico: { name: diz('Centro Histórico'), start: 1500, N: 608, verts: [[-200, 250, 18], [-320, 250, 16], [-335, 345, 16], [-450, 325, 16], [-470, 220, 16], [-610, 245, 16], [-630, 390, 16], [-520, 430, 16], [-545, 600, 16], [-410, 615, 16], [-395, 500, 16], [-300, 480, 16], [-285, 570, 16], [-200, 570, 18]] },
+  industrial: { name: diz('Zona Industrial'), start: 300, N: 704, verts: [[760, -260, 22], [1250, -260, 18], [1250, -60, 24], [1030, -60, 18], [1030, 180, 28], [1300, 180, 18], [1300, 430, 20], [760, 430, 30]] },
+  chinatown: { name: diz('Chinatown'), start: 120, N: 608, verts: [[-262, 40, 17], [-262, -72, 16], [-352, -80, 16], [-340, -212, 17], [-462, -236, 16], [-474, -122, 16], [-566, -104, 16], [-584, -222, 16], [-684, -196, 18], [-676, -34, 17], [-566, -26, 16], [-548, 40, 17]] },
+  via: { name: diz('Via Expressa'), start: 420, N: 1904, half: 12, wall: 14.5, top: 120, hold: 0.78, lim: 9, verts: [[-720, -900, 200], [-860, -260, 420], [-820, 420, 500], [-680, 760, 260], [-800, 1130, 150], [-640, 1500, 170], [-200, 1660, 260], [220, 1500, 170], [560, 1640, 200], [1260, 1580, 220], [1440, 1220, 180], [1360, 860, 200], [1560, 420, 260], [1500, -340, 500], [1580, -760, 200], [1240, -1010, 170], [900, -980, 200], [640, -1120, 260], [100, -1080, 400], [-300, -1200, 190]] },
 };
 // ---------- RETAS DE ARRANCADA: linha de largada, direção e metros até a chegada; depois dela sobram 240 m para parar ----------
 export const STRIPS = {
-  'arr-neon': { name: 'Avenida do Neon', from: [-560, 40], dir: [1, 0], length: 400 },
-  'arr-porto': { name: 'Avenida do Porto', from: [720, -460], dir: [-1, 0], length: 400 },
-  'arr-docas': { name: 'Reta das Docas', from: [340, 40], dir: [1, 0], length: 800 },
-  'arr-oeste': { name: 'Avenida Oeste', from: [760, -470], dir: [0, 1], length: 800 },
+  'arr-neon': { name: diz('Avenida do Neon'), from: [-560, 40], dir: [1, 0], length: 400 },
+  'arr-porto': { name: diz('Avenida do Porto'), from: [720, -460], dir: [-1, 0], length: 400 },
+  'arr-docas': { name: diz('Reta das Docas'), from: [340, 40], dir: [1, 0], length: 800 },
+  'arr-oeste': { name: diz('Avenida Oeste'), from: [760, -470], dir: [0, 1], length: 800 },
 };
 export const venue = id => CIRCUITS[id] ?? STRIPS[id] ?? HIGHWAYS[id];
 const tracks = new Map();
@@ -85,8 +86,8 @@ export const ALLEYS = [
 for (const a of ALLEYS) for (let i = 1; i < a.length; i++) SEGMENTS.push([...a[i - 1], ...a[i], LANE - TRACK.wall]);
 // ---------- RODOVIAS SUSPENSAS: anéis de viaduto por cima da cidade e das terras em volta. Só elas têm altura; todo o resto do mapa fica em 0 ----------
 export const HIGHWAYS = {
-  leste: { name: 'Rodovia Leste', N: 1040, verts: [[100, -150, 60], [-560, -150, 300], [-1050, -330, 300], [-1750, -330, 400], [-2250, 60, 380], [-2250, 800, 330], [-1750, 1180, 300], [-1230, 930, 260], [-1000, 360, 260], [-640, 100, 260], [100, 100, 60]] },
-  oeste: { name: 'Rodovia Oeste', N: 1056, verts: [[625, -355, 60], [625, 535, 60], [1250, 535, 300], [1750, 780, 350], [2350, 1000, 350], [2900, 700, 330], [2950, 0, 380], [2500, -470, 330], [1800, -560, 350], [1350, -355, 300]] },
+  leste: { name: diz('Rodovia Leste'), N: 1040, verts: [[100, -150, 60], [-560, -150, 300], [-1050, -330, 300], [-1750, -330, 400], [-2250, 60, 380], [-2250, 800, 330], [-1750, 1180, 300], [-1230, 930, 260], [-1000, 360, 260], [-640, 100, 260], [100, 100, 60]] },
+  oeste: { name: diz('Rodovia Oeste'), N: 1056, verts: [[625, -355, 60], [625, 535, 60], [1250, 535, 300], [1750, 780, 350], [2350, 1000, 350], [2900, 700, 330], [2950, 0, 380], [2500, -470, 330], [1800, -560, 350], [1350, -355, 300]] },
 };
 const smooth = f => (f = clamp(f, 0, 1)) * f * (3 - 2 * f);
 export const HIGH = x => 11 + 6 * smooth((Math.abs(x - 280) - 1650) / 500); // 11 m na cidade, 17 m lá fora
@@ -250,8 +251,8 @@ EVENTS.push(
   { id: 'serra-chuva', prize: 21000, type: 'race', track: 'serra', rain: true, laps: 2, ease: 0.03, need: 16, at: [42, 1278] },
   { id: 'anel-chuva', prize: 24000, type: 'time', track: 'anel', rain: true, laps: 2, need: 19, at: [236, 640] });
 // Desafios de curva: um trecho curto de um circuito, valendo a nota de cada curva. Ficam fora da conta dos chefes. span = [início, fim] nos pontos da pista
-const CURVES = [['c122', 2000, 0, [372, 578], 'Cotovelo do Neon', 'Freada forte no fim da reta'], ['porto', 2000, 0, [8, 206], 'Ziguezague do Porto', 'Três curvas coladas: a saída de uma é a entrada da outra'], ['historico', 3000, 3, [34, 260], 'Pedra Fechada', 'Curvas lentas de paralelepípedo: paciência no ápice'],
-  ['orla', 3500, 5, [278, 560], 'Curvas do Mar', 'Rápidas e abertas: quase não se freia, só se confia'], ['industrial', 4500, 8, [690, 223], 'Portões da Zona', 'Quatro esquinas largas: freie reto e saia forte'], ['anel', 5500, 11, [215, 568], 'Esquinas do Anel', 'De alta para média, três vezes seguidas'], ['chinatown', 4000, 6, [490, 112], 'Esquinas do Mercado', 'Quatro esquinas coladas nos prédios: freie cedo e saia reto'], ['serra', 6500, 14, [530, 771], 'Cotovelos da Serra', 'Uma rápida e três fechadas, sem respirar']];
+const CURVES = [['c122', 2000, 0, [372, 578], diz('Cotovelo do Neon'), diz('Freada forte no fim da reta')], ['porto', 2000, 0, [8, 206], diz('Ziguezague do Porto'), diz('Três curvas coladas: a saída de uma é a entrada da outra')], ['historico', 3000, 3, [34, 260], diz('Pedra Fechada'), diz('Curvas lentas de paralelepípedo: paciência no ápice')],
+  ['orla', 3500, 5, [278, 560], diz('Curvas do Mar'), diz('Rápidas e abertas: quase não se freia, só se confia')], ['industrial', 4500, 8, [690, 223], diz('Portões da Zona'), diz('Quatro esquinas largas: freie reto e saia forte')], ['anel', 5500, 11, [215, 568], diz('Esquinas do Anel'), diz('De alta para média, três vezes seguidas')], ['chinatown', 4000, 6, [490, 112], diz('Esquinas do Mercado'), diz('Quatro esquinas coladas nos prédios: freie cedo e saia reto')], ['serra', 6500, 14, [530, 771], diz('Cotovelos da Serra'), diz('Uma rápida e três fechadas, sem respirar')]];
 EVENTS.push(...CURVES.map(([track, prize, need, span, title, tip]) => ({ id: track + '-curva', prize, type: 'curve', track, span, title, tip, laps: 1, need, at: trackBy(track).pts[span[0]] })));
 // As provas abrem aos poucos, uma nova a cada estrela e meia: sobra o que escolher para quem só pega bronze e prata, e quem ganha tudo ainda tem prova nova na metade da carreira
 const PACE = 1.5, queue = EVENTS.filter(e => e.need).sort((a, b) => a.need - b.need || a.prize - b.prize), from = queue[0].need; queue.forEach((e, i) => { e.need = Math.round(from + PACE * i); });
@@ -260,9 +261,9 @@ const BOSS_AT = [['porto', 8000, 2, [275, -100]], ['c122', 8000, 2, [61.8, 420]]
   ['industrial', 12000, 2, [1245.9, -70.6]], ['serra', 12000, 2, [381.8, 1232]], ['via', 14000, 1, [-370.3, 1598.1]], ['anel', 16000, 2, [586.3, 250.9]]]; // circuito, prêmio, voltas e lugar
 EVENTS.push(...BOSS_AT.map(([boss, prize, laps, at]) => ({ id: boss + '-chefe', prize, type: 'race', track: boss, boss, laps, need: 0, at })),
   { id: 'final', prize: 30000, type: 'race', track: 'c122', boss: ['anel', 'via', 'serra'], laps: 4, need: 0, at: [200, 340] }); // o fim da carreira: abre com os nove chefes vencidos
-export const TYPES = { race: { name: 'Corrida', color: '#ff2e93' }, time: { name: 'Contra o relógio', color: '#35d0ff' }, line: { name: 'Traçado perfeito', color: '#5dffa0' }, curve: { name: 'Desafio de curva', color: '#5a8cff' }, rain: { name: 'Prova na chuva', color: '#a9dcff' }, drag: { name: 'Arrancada', color: '#e6ff3d' }, boss: { name: 'Duelo com o chefe', color: '#ff7a1a' }, final: { name: 'A Última Volta', color: '#ffffff' } };
+export const TYPES = { race: { name: diz('Corrida'), color: '#ff2e93' }, time: { name: diz('Contra o relógio'), color: '#35d0ff' }, line: { name: diz('Traçado perfeito'), color: '#5dffa0' }, curve: { name: diz('Desafio de curva'), color: '#5a8cff' }, rain: { name: diz('Prova na chuva'), color: '#a9dcff' }, drag: { name: diz('Arrancada'), color: '#e6ff3d' }, boss: { name: diz('Duelo com o chefe'), color: '#ff7a1a' }, final: { name: diz('A Última Volta'), color: '#ffffff' } };
 export const typeOf = e => TYPES[e.id === 'final' ? 'final' : e.boss ? 'boss' : e.rain ? 'rain' : e.type];
-export const MEDALS = ['Sem medalha', 'Bronze', 'Prata', 'Ouro']; // valem 0, 1, 2 e 3 estrelas
+export const MEDALS = [diz('Sem medalha'), diz('Bronze'), diz('Prata'), diz('Ouro')]; // valem 0, 1, 2 e 3 estrelas
 const TIMES = [1.16, 1.09, 1.045], NOTES = [60, 75, 88]; // bronze, prata, ouro. As primeiras provas da carreira têm notas próprias (notes), mais leves
 export const stars = done => EVENTS.reduce((s, e) => s + (done[e.id] ?? 0), 0);
 export const region = e => EVENTS.filter(o => e.id === 'final' ? o.boss && o !== e : o.track === e.track && !o.boss && o.type !== 'curve' && !o.rain); // o que abre o chefe ou a final

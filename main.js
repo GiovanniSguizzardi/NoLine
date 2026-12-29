@@ -1,3 +1,4 @@
+import { diz, LOCALE, COMMA, nth, lang } from './idioma.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -10,7 +11,7 @@ import { HAZE, createSkyLight } from './ceu.js';
 import { record, ghostAt, validPath } from './fantasma.js';
 import { pack, unpack, restore } from './copia.js';
 import { tree, route, ahead, lane } from './rota.js';
-import { SLOTS, ACTIVE, slot, local, slotBox, summary } from './perfis.js';
+import { SLOTS, ACTIVE, slot, local, slotBox, summary, createKeeper } from './perfis.js';
 import { createPad, label } from './controle.js';
 import { GROUPS, CROWNS, beaten, nextMission, how, why, lock, path as career, tierOf, toNext } from './missoes.js';
 import { LESSON, lesson } from './aula.js';
@@ -129,26 +130,33 @@ const LOOKS = {
 };
 let carBox = null, race = null, flames = [], mine = null;
 let mode = 'garage', event = null, live = [], traffic = null, goal = null; // live = carros em cena agora
-const store = { get(k) { try { return JSON.parse(local.getItem(k)); } catch { return null; } }, set(k, v) { try { local.setItem(k, JSON.stringify(v)); } catch { /* sem armazenamento: vale só nesta sessão */ } } };
-const config = { sound: 1, music: 0.7, quality: 1, auto: true, guide: true, ghost: true, rumble: true, motion: true, blur: true, weather: 'auto', hour: 'auto' }; // configurações do menu de pausa
-{ const raw = store.get('ucg-config'); for (const k in config) if (typeof raw?.[k] === typeof config[k] && (k === 'weather' || k === 'hour' ? raw[k] === 'auto' || Object.hasOwn(k === 'hour' ? HOURS : SKIES, raw[k]) : raw[k] >= 0 && raw[k] <= 1)) config[k] = raw[k]; if (config.quality < 0.5) config.quality = 1; }
+const store = { get(k) { try { return JSON.parse(local.getItem(k)); } catch { return null; } }, set(k, v) { try { local.setItem(k, JSON.stringify(v)); return true; } catch { return false; /* sem armazenamento: vale só nesta sessão */ } } };
+const config = { sound: 1, music: 0.7, quality: 1, auto: true, guide: true, ghost: true, rumble: true, motion: true, blur: true, weather: 'auto', hour: 'auto', lang }; // configurações do menu de pausa
+{ const raw = store.get('ucg-config'); for (const k in config) if (k !== 'lang' && typeof raw?.[k] === typeof config[k] && (k === 'weather' || k === 'hour' ? raw[k] === 'auto' || Object.hasOwn(k === 'hour' ? HOURS : SKIES, raw[k]) : raw[k] >= 0 && raw[k] <= 1)) config[k] = raw[k]; if (config.quality < 0.5) config.quality = 1; }
 const done = {}; // carreira: evento → medalha (1 a 3)
 { const raw = store.get('ucg-carreira'); for (const e of EVENTS) if ([1, 2, 3].includes(raw?.[e.id])) done[e.id] = raw[e.id]; }
 const crowns = new Set(demo ? [] : [store.get('ucg-coroas') ?? []].flat().filter(id => CROWNS.some(e => e.id === id))); // revanches vencidas depois da final
 // Números da carreira, para o resumo do fim. km = metros por carro
 const tally = { time: 0, meters: 0, races: 0, wins: 0, duels: 0, escapes: 0, top: 0, by: {} };
-{ const raw = demo ? null : store.get('ucg-numeros'), ok = v => Number.isFinite(v) && v >= 0; for (const k in tally) if (ok(raw?.[k])) tally[k] = raw[k]; for (const c of CARS) if (ok(raw?.by?.[c.id])) tally.by[c.id] = raw.by[c.id]; tally.since = typeof raw?.since === 'string' ? raw.since.slice(0, 10) : !raw && Object.keys(done).length ? new Date().toLocaleDateString('pt-BR') : ''; } // quem já jogava começa a contar hoje
-const keepTally = () => { if (!demo) store.set('ucg-numeros', tally); };
+{ const raw = demo ? null : store.get('ucg-numeros'), ok = v => Number.isFinite(v) && v >= 0; for (const k in tally) if (ok(raw?.[k])) tally[k] = raw[k]; for (const c of CARS) if (ok(raw?.by?.[c.id])) tally.by[c.id] = raw.by[c.id]; tally.since = typeof raw?.since === 'string' ? raw.since.slice(0, 10) : !raw && Object.keys(done).length ? new Date().toLocaleDateString(LOCALE) : ''; } // quem já jogava começa a contar hoje
 // ?demo joga com uma carteira à parte, que não fica salva
 const shop = createShop(demo ? { get: () => null, set() {} } : store, Object.fromEntries(CARS.filter(c => !NPC.includes(c.id)).map(c => [c.id, stock(c)])), done); shop.legend = crowns.size === CROWNS.length;
+// Salvar: sozinho depois de cada prova, desafio, radar, fuga ou compra, e quando o jogador pede. note = o aviso no canto da tela; vazio, só avisa se der errado
+const keeper = createKeeper(store, tally, () => [shop.entry, ['ucg-carreira', done], ['ucg-coroas', [...crowns]]]), unsaved = () => !demo && keeper.time > 1; let noteTimer = 0;
+const savedAt = at => at ? new Date(at).toLocaleString(LOCALE, { dateStyle: 'short', timeStyle: 'short' }) : '';
+function saveGame(note = diz('Progresso salvo')) {
+  if (demo) return true; const ok = keeper.save(), el = $('saved'), text = ok ? note : diz('Não consegui salvar: o navegador recusou. Libere espaço ou saia da janela anônima');
+  if (text) { el.textContent = text; el.classList.toggle('bad', !ok); el.classList.add('on'); clearTimeout(noteTimer); noteTimer = setTimeout(() => el.classList.remove('on'), ok ? 2600 : 9000); }
+  return ok;
+}
 // Radares: guardam a maior velocidade e pagam cada meta uma vez. Não contam estrelas: a carreira segue igual
 const radars = createRadars(demo ? { get: () => null, set() {} } : store), nextMark = r => r.goals[levelOf(r, radars.best(r))];
 let shotTimer = 0;
 function radarShot(r) {
-  const s = radars.pass(r, Math.abs(world.vx) * 3.6), goal = nextMark(r), name = ['o bronze', 'a prata', 'o ouro'][s.level], left = goal ? `Faltam ${goal - radars.best(r)} km/h para ${name}.` : '';
+  const s = radars.pass(r, Math.abs(world.vx) * 3.6), goal = nextMark(r), name = [diz('o bronze'), diz('a prata'), diz('o ouro')][s.level], left = goal ? diz`Faltam ${goal - radars.best(r)} km/h para ${name}.` : '';
   if (s.paid) shop.earn(s.paid); if (s.record) gates[r.id].draw(s.kmh, goal); gates[r.id].flash(); audio?.snap(); if (s.up) audio?.ding();
-  notice(`${s.kmh} km/h`, s.up ? '#5dffa0' : s.record ? '#ffc53d' : '#fff', s.up ? `${MEDALS[s.level]}! Você ganhou ${cash(s.paid)}` : s.record ? 'Novo recorde neste radar' : `Seu recorde: ${s.old} km/h`, `${r.name}. ${left || 'Todas as metas cumpridas.'}`);
-  if (s.kmh >= r.goals[0] && lawful() && canHunt()) pursue({ quiet: true }); // o radar também chama a polícia
+  notice(`${s.kmh} km/h`, s.up ? '#5dffa0' : s.record ? '#ffc53d' : '#fff', s.up ? diz`${MEDALS[s.level]}! Você ganhou ${cash(s.paid)}` : s.record ? diz('Novo recorde neste radar') : diz`Seu recorde: ${s.old} km/h`, `${r.name}. ${left || diz('Todas as metas cumpridas.')}`);
+  saveGame(); if (s.kmh >= r.goals[0] && lawful() && canHunt()) pursue({ quiet: true }); // o radar também chama a polícia
 }
 function notice(title, color, bold, text, ms = 3200) { // aviso grande no meio da tela: radar e desafio na rua
   const el = $('shot'), h = el.querySelector('h2'); h.textContent = title; h.style.color = color; el.querySelector('b').textContent = bold; el.querySelector('p').textContent = text;
@@ -162,22 +170,25 @@ function onSelect(spec) {
 // Ficha do carro com as melhorias à mostra; em verde o que a peça em prova mudaria
 function onSetup(spec, setup, kept, where) { // where = pista na aba Acerto ('' = todas); null nas outras abas
   $('tip').textContent = advice(spec, kept);
-  const rows = s => { const st = carStats(upgrade(TUNES[spec.id], fitted(s, where ?? ''))); return [[clamp((6 - st.t100) / 3.2, 0, 1), `${st.t100.toFixed(1).replace('.', ',')} s`], [clamp((st.top - 200) / 175, 0, 1), `${Math.round(st.top)} km/h`], [clamp((26 - st.stop) / 9, 0, 1), `${st.stop.toFixed(1).replace('.', ',')} m`],
-    [clamp((st.grip - 1.25) / 0.8, 0, 1), `${st.grip.toFixed(2).replace('.', ',')} g`], [st.mass / 2200, `${Math.round(st.mass).toLocaleString('pt-BR')} kg`],
-    [clamp((st.exit - 1.1) / 0.8, 0, 1), `${st.exit.toFixed(2).replace('.', ',')} g`], [clamp(st.tank / 7, 0, 1), `${st.tank.toFixed(1).replace('.', ',')} s`]]; };
+  const rows = s => { const st = carStats(upgrade(TUNES[spec.id], fitted(s, where ?? ''))); return [[clamp((6 - st.t100) / 3.2, 0, 1), `${st.t100.toFixed(1).replace('.', COMMA)} s`], [clamp((st.top - 200) / 175, 0, 1), `${Math.round(st.top)} km/h`], [clamp((26 - st.stop) / 9, 0, 1), `${st.stop.toFixed(1).replace('.', COMMA)} m`],
+    [clamp((st.grip - 1.25) / 0.8, 0, 1), `${st.grip.toFixed(2).replace('.', COMMA)} g`], [st.mass / 2200, `${Math.round(st.mass).toLocaleString(LOCALE)} kg`],
+    [clamp((st.exit - 1.1) / 0.8, 0, 1), `${st.exit.toFixed(2).replace('.', COMMA)} g`], [clamp(st.tank / 7, 0, 1), `${st.tank.toFixed(1).replace('.', COMMA)} s`]]; };
   const now = rows(kept);
   rows(setup).forEach(([f, txt], k) => { const row = $('specs').children[k]; row.querySelector('i').style.transform = `scaleX(${f})`; row.querySelector('b').textContent = txt; row.classList.toggle('try', txt !== now[k][1]); });
   let text = spec.blurb;
-  if (where === '') text = 'Vale na cidade, na arrancada e em toda pista sem acerto próprio. Câmbio curto arranca mais e perde velocidade final; asa segura nas curvas rápidas e freia a reta.';
+  if (where === '') text = diz('Vale na cidade, na arrancada e em toda pista sem acerto próprio. Câmbio curto arranca mais e perde velocidade final; asa segura nas curvas rápidas e freia a reta.');
   else if (where) {
     const lap = s => trackOf(trackBy(where), spec.id, s).ideal.lap, now = lap(fitted(setup, where)), gain = lap({ ...setup, trim: [0, 0, 0] }) - now, r = ROUGH[where];
-    text = `${r > 0.55 ? 'Piso irregular: suspensão macia segura mais' : r < 0.45 ? 'Piso liso: suspensão firme segura mais' : 'Piso comum'}. Volta ideal calculada: ${fmt(now)}${Math.abs(gain) < 0.005 ? ', a mesma do acerto de fábrica' : `, ${Math.abs(gain).toFixed(2).replace('.', ',')} s mais ${gain > 0 ? 'rápida' : 'lenta'} que a de fábrica`}.`;
+    text = diz`${r > 0.55 ? diz('Piso irregular: suspensão macia segura mais') : r < 0.45 ? diz('Piso liso: suspensão firme segura mais') : diz('Piso comum')}. Volta ideal calculada: ${fmt(now)}${Math.abs(gain) < 0.005 ? diz(', a mesma do acerto de fábrica') : diz`, ${Math.abs(gain).toFixed(2).replace('.', COMMA)} s mais ${gain > 0 ? diz('rápida') : diz('lenta')} que a de fábrica`}.`;
   }
   $('blurb').textContent = text;
 }
+// Quanto da cidade já está pronto: montagem, carros e envio para a placa de vídeo. Aparece na tela escura de quem sai antes da hora
+const load = { build: 0, cars: 0, send: 0 }, WEIGHT = { build: 0.6, cars: 0.25, send: 0.15 }, STEPS = 60; let waiting = false;
+function progress(part, f) { load[part] = Math.max(load[part], Math.min(1, f)); if (waiting) document.body.dataset.wait = diz`Carregando ${Math.floor(100 * Object.keys(load).reduce((s, k) => s + load[k] * WEIGHT[k], 0))}%`; }
 // Prepara o carro do jogador ao sair da garagem
 async function leaveGarage({ spec, loaded, setup }) {
-  town.rush(); await prep; // saiu antes de a cidade ficar pronta: o resto dela é feito sem pausas
+  town.rush(); waiting = true; progress('build', 0); await prep; waiting = false; document.body.dataset.wait = diz('Carregando'); // saiu antes de a cidade ficar pronta: o resto dela é feito sem pausas
   const pair = await loaded.pair(setup); mine = { spec, setup, wear: loaded.wear }; mine.wear.clean();
   carBox = loaded.box; spot.position.z = carBox.max.z + 0.1;
   flames = [1, -1].map(s => { const m = new THREE.Mesh(flameGeo, flameMat); m.position.set(s * 0.45, carBox.min.y + 0.16, carBox.min.z + 0.05); m.renderOrder = 6; /* depois do asfalto, senão ele cobre o fogo */ m.visible = false; pair[0].body.add(m); return m; });
@@ -213,12 +224,13 @@ async function hire(many) { // veste os carros do trânsito
   const models = ['taxi', 'sedan', 'bus', 'punto', 'police', 'post', 'sport', 'ambulance', 'garbage', 'fire', 'school', 'tow', 'road', 'nfr', 'kiri', 'e34'].filter(id => id !== actors[0].id).slice(0, many); // os leves primeiro: na qualidade baixa, menos carros
   if (traffic?.length !== many || traffic.some(c => !models.includes(c.id))) traffic = createTraffic(models, many);
   const paints = ['#8d9299', '#e4e6e8', '#15171b', '#3b4048', '#7a1f24', '#d8dade', '#1f3b57', '#8d9299', '#50584a', '#b9a88a', '#e4e6e8', '#5a1a1e', '#26282d', '#2c5a86'];
-  const list = traffic; await Promise.all(list.map(async (c, i) => {
+  const list = traffic; let dressed = 0; await Promise.all(list.map(async (c, i) => {
     const spec = CARS.find(s => s.id === c.id), look = { ...stock(spec), wheels: { sport: 'police', sedan: 'taxi' }[c.id] ?? spec.wheel /* as rodas antigas dos dois têm pneu careca */, paint: { color: paints[i % paints.length], finish: i % 3 ? 'gloss' : 'metallic' }, neon: '' }, l = await loadCar(spec, garage.env, i), pair = await l.pair(look);
-    if (traffic !== list) return; dress(actors[4 + i], l, pair, look); await garage.warm(pair, scene); /* com a tela ainda escura: sem isto o jogo engasgava quando cada modelo aparecia */ Object.assign(actors[4 + i], { w: c.w, input: c.input });
+    if (traffic !== list) return; dress(actors[4 + i], l, pair, look); await garage.warm(pair, scene); /* com a tela ainda escura: sem isto o jogo engasgava quando cada modelo aparecia */ Object.assign(actors[4 + i], { w: c.w, input: c.input }); progress('cars', ++dressed / list.length);
   }));
 }
-const ready = town.ready.then(() => { // o que depende da cidade pronta
+town.onstep = n => progress('build', n / STEPS);
+const ready = town.ready.then(() => { progress('build', 1); // o que depende da cidade pronta
   weather = createWeather(scene, camera, renderer, { air, lamps, shafts }); skylight = createSkyLight(renderer, scene, air); airborne = createAirborne(scene, weather, town.shedding); town.detail(config.quality);
   for (const r of RADARS) gates[r.id].draw(radars.best(r), nextMark(r));
   for (const m of [spots[1].light, spots[1].floor]) { const c = m.clone(); c.material = m.material.clone(); c.material.color.set(FLAG); flagPole.add(c); if (m === spots[1].light) flag.light = c; }
@@ -228,7 +240,7 @@ const ready = town.ready.then(() => { // o que depende da cidade pronta
 async function getReady() {
   await ready; if (heated || mode !== 'garage') return; await hire(crowd()).catch(console.error); if (mode !== 'garage') return; const compiled = garage.compile(scene, scene);
   const maps = new Set(); scene.traverse(o => { for (const m of [o.material].flat()) if (m) for (const v of Object.values(m)) if (v?.isTexture && v !== street.env && (v.image || v.isDataTexture)) maps.add(v); });
-  await garage.upload(maps); await compiled; hopefuls().forEach(([spec, look]) => loadCar(spec, garage.env).then(l => l.pair(look)).then(p => garage.warm(p, scene)).catch(() => {})); // os rivais da rua também, já que logo aparecem
+  await garage.upload(maps, f => progress('send', f)); await compiled; hopefuls().forEach(([spec, look]) => loadCar(spec, garage.env).then(l => l.pair(look)).then(p => garage.warm(p, scene)).catch(() => {})); // os rivais da rua também, já que logo aparecem
 }
 async function toCity(at) { // at = evento de onde você volta; sem ele, sai da garagem, de frente para a rua
   const many = crowd(); await hire(many);
@@ -269,17 +281,17 @@ function flashLights() { // F: pisca o farol. Colado em um rival, é um desafio
   duel = startDuel(foe, world); say([[foe, `“${LINES[foe.name].yes}”`]], 3.5); foe.answer = 1.2; audio?.beep(); rumble(0.2, 0.2, 0.5);
 }
 function settleDuel() {
-  const { over, gap, clock } = duel, { name } = foe, prize = PURSE[foe.tier - 1], how = clock >= LIMIT ? `Acabou o tempo, ${over === 'win' ? 'com você' : `com ${name}`} na frente.` : `${over === 'win' ? 'Você' : name} abriu ${GAP} metros.`;
-  if (over === 'win') { shop.earn(prize); tally.duels++; keepTally(); audio?.win(); rumble(0.4, 0.5, 0.8); } else audio?.beep();
-  notice(over === 'win' ? 'Deixou para trás!' : `${name} sumiu na frente`, over === 'win' ? '#ffc53d' : '#ff6b6b', over === 'win' ? `Você ganhou ${cash(prize)}` : 'Não custou nada. Encontre outro rival e tente de novo', `${how} ${name}: “${LINES[name][over]}”`, 5200); goAway(40);
+  const { over, gap, clock } = duel, { name } = foe, prize = PURSE[foe.tier - 1], how = clock >= LIMIT ? diz`Acabou o tempo, ${over === 'win' ? diz('com você') : diz`com ${name}`} na frente.` : over === 'win' ? diz`Você abriu ${GAP} metros.` : diz`${name} abriu ${GAP} metros.`;
+  if (over === 'win') { shop.earn(prize); tally.duels++; audio?.win(); rumble(0.4, 0.5, 0.8); } else audio?.beep(); saveGame();
+  notice(over === 'win' ? diz('Deixou para trás!') : diz`${name} sumiu na frente`, over === 'win' ? '#ffc53d' : '#ff6b6b', over === 'win' ? diz`Você ganhou ${cash(prize)}` : diz('Não custou nada. Encontre outro rival e tente de novo'), `${how} ${name}: “${LINES[name][over]}”`, 5200); goAway(40);
 }
 function duelHud() {
   if (hunt) return huntHud();
-  const near = foe && !duel ? offer(foe, world) : null; $('dflash').hidden = near !== ''; if (foe && !met && !duel && Math.hypot(foe.w.x - world.x, foe.w.z - world.z) < 160) { met = 1; say([[foe, 'está por perto, no radar. Cole nele e pisque o farol para desafiar']], 6); }
+  const near = foe && !duel ? offer(foe, world) : null; $('dflash').hidden = near !== ''; if (foe && !met && !duel && Math.hypot(foe.w.x - world.x, foe.w.z - world.z) < 160) { met = 1; say([[foe, diz('está por perto, no radar. Cole nele e pisque o farol para desafiar')]], 6); }
   $('duel').hidden = !duel; if (!duel) return near;
   const m = Math.round(duel.gap), wait = duel.clock < 0, left = clamp(Math.ceil(LIMIT - duel.clock), 0, LIMIT); $('duel').style.setProperty('--c', LOOKS[foe.name].color);
-  $('dname').textContent = `Desafio: ${foe.name}`; $('dgap').textContent = wait ? 'Prepare-se' : duel.clock < 1 ? 'Valendo!' : `${m} m ${duel.mine ? 'na frente' : 'atrás'}`; $('dgap').style.color = wait ? '#fff' : duel.mine ? '#5dffa0' : '#ff8a7a';
-  $('dbar').style.transform = `translateX(${duel.mine || wait ? 0 : -100}%) scaleX(${wait ? 0 : Math.min(1, duel.gap / GAP)})`; $('dbar').style.transformOrigin = duel.mine ? 'left' : 'right'; $('dbar').style.background = duel.mine ? '#5dffa0' : '#ff8a7a'; $('dtime').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; $('drule').textContent = `Abra ${GAP} m ou esteja na frente quando o tempo acabar. Vale ${cash(PURSE[foe.tier - 1])}`;
+  $('dname').textContent = diz`Desafio: ${foe.name}`; $('dgap').textContent = wait ? diz('Prepare-se') : duel.clock < 1 ? diz('Valendo!') : `${m} m ${duel.mine ? diz('na frente') : diz('atrás')}`; $('dgap').style.color = wait ? '#fff' : duel.mine ? '#5dffa0' : '#ff8a7a';
+  $('dbar').style.transform = `translateX(${duel.mine || wait ? 0 : -100}%) scaleX(${wait ? 0 : Math.min(1, duel.gap / GAP)})`; $('dbar').style.transformOrigin = duel.mine ? 'left' : 'right'; $('dbar').style.background = duel.mine ? '#5dffa0' : '#ff8a7a'; $('dtime').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; $('drule').textContent = diz`Abra ${GAP} m ou esteja na frente quando o tempo acabar. Vale ${cash(PURSE[foe.tier - 1])}`;
   return null;
 }
 // ---------- Polícia (policia.js): correr demais num radar ou perto de uma viatura, ou dirigir com perigo perto dela, faz de você um procurado. Só na cidade. Quem bate ou raspa em viatura é perseguido sempre; por velocidade, só depois das primeiras medalhas (lawful) ----------
@@ -292,12 +304,12 @@ async function enlist() { // veste as viaturas da perseguição
   try { for (let i = 0; i < COPS; i++) { const look = stock(spec), l = await loadCar(spec, garage.env, i), pair = await l.pair(look); await garage.warm(pair, scene); dress(actors[COP0 + i], l, pair, look); wear(pair[0].root, street.env, SHINE * shone); } force = true; } catch (e) { force = null; console.error(e); }
 }
 // task = missão de fuga; from = a viatura do trânsito que viu você; quiet = o aviso do radar já está na tela
-const WHY = { bump: 'Você bateu na viatura', crash: 'A polícia viu você bater', scrape: 'Você passou raspando na viatura' };
+const WHY = { bump: diz('Você bateu na viatura'), crash: diz('A polícia viu você bater'), scrape: diz('Você passou raspando na viatura') };
 function pursue({ task = null, from = null, why = '', quiet = false } = {}) {
   if (hunt || force !== true) return;
   hunt = Object.assign(createHunt(world, { tier: tierOf(done), level: task?.level ?? 1, fixed: !!task, from: from?.w, marks }), { task }); copKey = '';
   if (from) { const { w } = from; place(w, (w.idx + (w.track.N >> 1)) % w.track.N, from.offsets[0]); w.y = w.track.y?.[w.idx] ?? 0; } // ela saiu do trânsito: a do trânsito vai para longe
-  $('prompt').hidden = true; rumble(0.3, 0.3, 0.6); if (!quiet) notice(task ? 'Fuja!' : 'Procurado!', COP, task ? task.name : WHY[why] ?? 'A polícia viu você correndo', `A central rastreia você por ${WARM * hunt.level} segundos. Depois, fique ${HIDE[hunt.level]} fora da vista`);
+  $('prompt').hidden = true; rumble(0.3, 0.3, 0.6); if (!quiet) notice(task ? diz('Fuja!') : diz('Procurado!'), COP, task ? task.name : WHY[why] ?? diz('A polícia viu você correndo'), diz`A central rastreia você por ${WARM * hunt.level} segundos. Depois, fique ${HIDE[hunt.level]} fora da vista`);
 }
 function endHunt() { if (!hunt) return; for (const a of actors.slice(COP0)) a.root.visible = false; hunt = null; copKey = ''; calm = 60; $('duel').hidden = true; if (mode === 'city') cast(); }
 function police() { // um passo da física, na cidade
@@ -306,28 +318,28 @@ function police() { // um passo da física, na cidade
   for (const u of now) { const a = actors[COP0 + u.slot]; if (a.w !== u.w || Math.hypot(a.prev.x - u.w.x, a.prev.z - u.w.z) > 6) { Object.assign(a, { w: u.w, input: u.input, gear: 1, revs: 0, cut: 0, spin: 0 }); mark(a); } }
   if (key !== copKey) { copKey = key; const old = live; cast(); for (const a of old) if (!live.includes(a)) a.root.visible = false; }
   for (const n of hunt.news.splice(0)) {
-    if (n === 'level') { notice(`Procurado, nível ${hunt.level}`, '#ff8a7a', hunt.level > 2 ? 'Agora há bloqueios nas ruas' : 'Chegou reforço', `Fique ${HIDE[hunt.level]} segundos fora da vista para escapar`); audio?.beep(); }
-    if (n === 'block') { notice('Bloqueio à frente', '#ff8a7a', 'Freie cedo e escolha o lado aberto', 'Passar sem tocar nas viaturas vale um bônus'); audio?.beep(); }
-    if (n === 'clean') { notice('Passou limpo!', '#5dffa0', `Mais ${cash(Math.round(NICE * WORTH[hunt.tier - 1]))} no prêmio`, 'Você só recebe se escapar'); audio?.ding(); }
+    if (n === 'level') { notice(diz`Procurado, nível ${hunt.level}`, '#ff8a7a', hunt.level > 2 ? diz('Agora há bloqueios nas ruas') : diz('Chegou reforço'), diz`Fique ${HIDE[hunt.level]} segundos fora da vista para escapar`); audio?.beep(); }
+    if (n === 'block') { notice(diz('Bloqueio à frente'), '#ff8a7a', diz('Freie cedo e escolha o lado aberto'), diz('Passar sem tocar nas viaturas vale um bônus')); audio?.beep(); }
+    if (n === 'clean') { notice(diz('Passou limpo!'), '#5dffa0', diz`Mais ${cash(Math.round(NICE * WORTH[hunt.tier - 1]))} no prêmio`, diz('Você só recebe se escapar')); audio?.ding(); }
   }
   if (hunt.over && !hunt.told) { hunt.told = true; settleHunt(); }
 }
 function settleHunt() {
   const { task, over, clock: time } = hunt;
   if (over === 'free') {
-    const won = purse(hunt), s = task && escapes.done(task, time), prize = won + (s?.paid ?? 0); shop.earn(prize); tally.escapes++; keepTally(); audio?.ding(); rumble(0.4, 0.5, 0.8);
-    notice('Você escapou!', '#5dffa0', `Você ganhou ${cash(prize)}`, s ? `${task.name}: ${clock(time)}, ${s.now ? MEDALS[s.now] : 'fora do tempo'}.${s.now < 3 ? ` Para ${['o bronze', 'a prata', 'o ouro'][s.now]}, escape em até ${clock(task.times[s.now])}.` : ''}` : `${clock(time)} de fuga, até o nível ${hunt.level}.`, 5200); return endHunt();
+    const won = purse(hunt), s = task && escapes.done(task, time), prize = won + (s?.paid ?? 0); shop.earn(prize); tally.escapes++; saveGame(); audio?.ding(); rumble(0.4, 0.5, 0.8);
+    notice(diz('Você escapou!'), '#5dffa0', diz`Você ganhou ${cash(prize)}`, s ? `${task.name}: ${clock(time)}, ${s.now ? MEDALS[s.now] : diz('fora do tempo')}.${s.now < 3 ? diz` Para ${[diz('o bronze'), diz('a prata'), diz('o ouro')][s.now]}, escape em até ${clock(task.times[s.now])}.` : ''}` : diz`${clock(time)} de fuga, até o nível ${hunt.level}.`, 5200); return endHunt();
   }
-  const cost = task || !lawful() ? 0 : ticket(hunt, shop.money); if (cost) shop.earn(-cost); audio?.beep(); calm = 60;
-  notice('Pegaram você', '#ff6b6b', cost ? `Multa de ${cash(cost)}` : 'Não custou nada', task ? 'Volte ao ponto da missão e tente de novo' : 'O prêmio da fuga se perdeu. Seu carro e suas peças continuam com você', 5200);
+  const cost = task || !lawful() ? 0 : ticket(hunt, shop.money); if (cost) shop.earn(-cost); saveGame(); audio?.beep(); calm = 60;
+  notice(diz('Pegaram você'), '#ff6b6b', cost ? diz`Multa de ${cash(cost)}` : diz('Não custou nada'), task ? diz('Volte ao ponto da missão e tente de novo') : diz('O prêmio da fuga se perdeu. Seu carro e suas peças continuam com você'), 5200);
   fade(async () => { endHunt(); park(world, world.x, world.z, world.h, world.y); mark(car); snap(); });
 }
 function huntHud() {
   const h = hunt, near = Math.min(...squad(h).map(u => Math.hypot(u.w.x - world.x, u.w.z - world.z))), left = HIDE[h.level] - h.hidden, warm = Math.ceil(WARM * h.level - h.clock), held = h.held > 0.4, bar = held ? h.held / HOLD : h.seen ? 0 : h.hidden / HIDE[h.level], shade = held ? '#ff6b6b' : h.seen ? '#fff' : '#5dffa0', b = $('dbar').style;
-  $('dflash').hidden = true; $('duel').hidden = !!h.over; $('duel').style.setProperty('--c', COP); $('dname').textContent = h.task ? `${h.task.name}, nível ${h.level}` : `Procurado, nível ${h.level} de 3`;
-  $('dgap').textContent = held ? 'Cercado! Acelere' : h.seen ? `Viatura a ${Math.round(near)} m` : warm > 0 ? 'Fora da vista' : `Escondido, faltam ${Math.ceil(left)} s`; $('dgap').style.color = shade; $('dtime').textContent = clock(h.clock);
+  $('dflash').hidden = true; $('duel').hidden = !!h.over; $('duel').style.setProperty('--c', COP); $('dname').textContent = h.task ? diz`${h.task.name}, nível ${h.level}` : diz`Procurado, nível ${h.level} de 3`;
+  $('dgap').textContent = held ? diz('Cercado! Acelere') : h.seen ? diz`Viatura a ${Math.round(near)} m` : warm > 0 ? diz('Fora da vista') : diz`Escondido, faltam ${Math.ceil(left)} s`; $('dgap').style.color = shade; $('dtime').textContent = clock(h.clock);
   b.transform = `translateX(${held ? -100 : 0}%) scaleX(${Math.min(1, bar)})`; b.transformOrigin = held ? 'right' : 'left'; b.background = shade;
-  const goal = h.task && [...h.task.times].reverse().find(t => t >= h.clock); $('drule').textContent = `${h.task ? goal ? `${MEDALS[medalOf(h.task, h.clock)]} até ${clock(goal)}. ` : 'Fora do tempo das medalhas. ' : ''}${warm > 0 ? `A central rastreia você por mais ${warm} s` : `Suma da vista por ${HIDE[h.level]} s`}. Prêmio: ${cash(purse(h))}`; return null;
+  const goal = h.task && [...h.task.times].reverse().find(t => t >= h.clock); $('drule').textContent = diz`${h.task ? goal ? diz`${MEDALS[medalOf(h.task, h.clock)]} até ${clock(goal)}. ` : diz('Fora do tempo das medalhas. ') : ''}${warm > 0 ? diz`A central rastreia você por mais ${warm} s` : diz`Suma da vista por ${HIDE[h.level]} s`}. Prêmio: ${cash(purse(h))}`; return null;
 }
 const outline = id => { const s = STRIPS[id]; if (s) return [s.from, s.from.map((v, i) => v + s.dir[i] * s.length)]; const { pts } = trackBy(id); return [...pts, pts[0]]; };
 const stretch = e => { if (!e.span) return outline(e.track); const { pts, N } = trackBy(e.track), n = (e.span[1] - e.span[0] + N) % N; return Array.from({ length: n + 1 }, (_, i) => pts[(e.span[0] + i) % N]); }; // o que a prova usa do circuito
@@ -359,18 +371,18 @@ function opening() {
   const sideOf = a => { const o = live.filter(b => b !== a), h = a.w.h; return o.reduce((m, b) => m + (b.w.x - a.w.x) * Math.cos(h) - (b.w.z - a.w.z) * Math.sin(h), 0) > 0 ? -1 : 1; }; // o lado de fora da fila
   // na arrancada o muro fica do lado de fora: a câmera vem por dentro
   const chiefs = event.boss && [event.boss].flat(), foes = race.cars.slice(0, -1).map((c, i) => ({ who: actors[i + 1], name: c.name, color: LOOKS[c.name].color, sub: rideOf(c),
-    ...(chiefs ? { move: chiefs[i], secs: chiefs.length > 1 ? 2.5 : 3.8, tag: `${race.rematch ? 'Revanche' : chiefs.length > 1 ? 'A Última Volta' : 'Chefe do circuito'}: ${chiefs.length > 1 ? venue(chiefs[i]).name : placeOf(event)}`, text: `“${BOSSES[chiefs[i]][chiefs.length > 1 ? 'back' : race.rematch ? 'again' : 'hi']}”` } : { move: race.drag ? 'lane' : 'rival', secs: 1.6, tag: c.level, text: c.bio }) })).reverse();
-  const aims = goals(event, race), gold = event.type === 'time' ? fmt(aims[2]) : `nota ${Math.round(aims[2])}`;
+    ...(chiefs ? { move: chiefs[i], secs: chiefs.length > 1 ? 2.5 : 3.8, tag: `${race.rematch ? diz('Revanche') : chiefs.length > 1 ? diz('A Última Volta') : diz('Chefe do circuito')}: ${chiefs.length > 1 ? venue(chiefs[i]).name : placeOf(event)}`, text: `“${BOSSES[chiefs[i]][chiefs.length > 1 ? 'back' : race.rematch ? 'again' : 'hi']}”` } : { move: race.drag ? 'lane' : 'rival', secs: 1.6, tag: c.level, text: c.bio }) })).reverse();
+  const aims = goals(event, race), gold = event.type === 'time' ? fmt(aims[2]) : diz`nota ${Math.round(aims[2])}`;
   const me = { who: car, move: race.drag ? 'over' : 'you', secs: foes.length ? 1.5 : 2.6, tag: placeOf(event), name: typeOf(event).name, color: typeOf(event).color, text: foes.length ? how(event) : `${how(event)}. Ouro: ${gold}`, sub: rideOf(race.player) };
   cine.start([...foes, me].map(s => ({ ...s, side: sideOf(s.who) * (race.drag ? -1 : 1) })), { calm: !config.motion, then: snap }); introAt = race.clock;
 }
 // Chegada: câmera lenta de frente para o seu carro, com o lugar e a diferença. Depois vem o resultado
-const headline = (pos, got) => event.id === 'final' ? pos ? 'Ainda não foi dessa vez' : 'A cidade é sua!' : event.boss ? pos ? 'O chefe venceu' : 'Chefe derrotado!' : race.player.out ? 'Motor quebrado' : ['race', 'drag'].includes(event.type) ? ['Vitória!', '2º lugar', '3º lugar', '4º lugar'][pos] : got ? `Medalha de ${MEDALS[got].toLowerCase()}!` : 'Sem medalha';
+const headline = (pos, got) => event.id === 'final' ? pos ? diz('Ainda não foi dessa vez') : diz('A cidade é sua!') : event.boss ? pos ? diz('O chefe venceu') : diz('Chefe derrotado!') : race.player.out ? diz('Motor quebrado') : ['race', 'drag'].includes(event.type) ? pos ? diz`${nth(pos + 1)} lugar` : diz('Vitória!') : got ? diz`Medalha de ${MEDALS[got].toLowerCase()}!` : diz('Sem medalha');
 function finish() {
   flagged = true; const me = race.player; if (me.out) return;
-  const versus = ['race', 'drag'].includes(event.type), order = ranking(race), pos = order.indexOf(me), got = medal(event, race), win = versus ? !pos : got === 3, sec = s => `${s.toFixed(2).replace('.', ',')} s`; let text = '';
-  if (versus) { const o = order[pos ? 0 : 1], d = pos ? me.time - o.time : o && (race.drag ? (me.s - o.s) / Math.max(o.v, 20) : gap(race, me, o)); if (o && d > 0) text = `${d < 0.5 ? 'Por um fio! ' : ''}${pos ? `${o.name} chegou ${sec(d)} antes` : `${o.name} vem ${sec(d)} atrás`}`; }
-  else text = event.type === 'time' ? race.best ? `Melhor volta: ${fmt(race.best)}` : '' : `Nota ${Math.round(average(race))}`;
+  const versus = ['race', 'drag'].includes(event.type), order = ranking(race), pos = order.indexOf(me), got = medal(event, race), win = versus ? !pos : got === 3, sec = s => `${s.toFixed(2).replace('.', COMMA)} s`; let text = '';
+  if (versus) { const o = order[pos ? 0 : 1], d = pos ? me.time - o.time : o && (race.drag ? (me.s - o.s) / Math.max(o.v, 20) : gap(race, me, o)); if (o && d > 0) text = `${d < 0.5 ? diz('Por um fio! ') : ''}${pos ? diz`${o.name} chegou ${sec(d)} antes` : diz`${o.name} vem ${sec(d)} atrás`}`; }
+  else text = event.type === 'time' ? race.best ? diz`Melhor volta: ${fmt(race.best)}` : '' : diz`Nota ${Math.round(average(race))}`;
   cine.start([{ who: car, move: 'finish', secs: win ? 3 : 2, side: 1, name: headline(pos, got), color: win ? '#ffc53d' : '#f2f3f5', text }], { calm: !config.motion, then() { boardIn = 0; snap(); } });
   rockets = win ? event.boss ? 9 : 5 : 0; rocketIn = 0; if (win) { audio?.win(); rumble(0.4, 0.5, 0.8); }
 }
@@ -389,7 +401,7 @@ function fade(fn) { // escurece, troca de lugar e clareia
   if (fading) return; fading = true; document.body.classList.add('fade');
   setTimeout(async () => { try { await fn(); } catch (err) { console.error(err); openGarage(); } document.body.classList.remove('fade'); fading = false; }, 350);
 }
-function openGarage() { parade = null; cine.stop(); keepTally(); mode = 'garage'; car.root.visible = true; audio?.siren(null); endHunt(); mine?.wear.clean(); $('result').hidden = $('prompt').hidden = $('duel').hidden = true; foe = duel = null; view.scene = garage.scene; document.body.classList.remove('city', 'drag', 'span'); document.body.classList.add('menu'); syncMusic(); garage.enter(mine && firstBuy(mine.spec, mine.setup) ? 'tires' : null); grade('garagem'); polish(); }
+function openGarage() { parade = null; cine.stop(); if (unsaved()) saveGame(); mode = 'garage'; car.root.visible = true; audio?.siren(null); endHunt(); mine?.wear.clean(); $('result').hidden = $('prompt').hidden = $('duel').hidden = true; foe = duel = null; view.scene = garage.scene; document.body.classList.remove('city', 'drag', 'span'); document.body.classList.add('menu'); syncMusic(); garage.enter(mine && firstBuy(mine.spec, mine.setup) ? 'tires' : null); grade('garagem'); polish(); }
 const exitRace = () => fade(() => event.id ? toCity(event.at) : openGarage()); // corrida rápida volta para a garagem
 
 const spot = new THREE.SpotLight(0xdfe8ff, 900, 90, 0.6, 0.8, 1.4);
@@ -433,7 +445,7 @@ const onward = () => $($('result').classList.contains('shop') ? 'leave' : 'again
 $('leave').addEventListener('click', () => fade(openGarage)); $('tocity').addEventListener('click', () => fade(() => toCity(event.at)));
 const suggest = () => { const e = nextMission(done, crowns); return spots.find(s => e && s.event === e) ?? spots[1]; };
 // Marcador: um destino livre, posto no mapa em cima da rua mais próxima do clique. Só existe enquanto é o destino
-const FLAG = '#c8ff4d', flag = { name: 'Marcador', at: [0, 0], color: FLAG, open: true, mark: true, back: null }, flagPole = new THREE.Group();
+const FLAG = '#c8ff4d', flag = { name: diz('Marcador'), at: [0, 0], color: FLAG, open: true, mark: true, back: null }, flagPole = new THREE.Group();
 function flagAt(x, z) { const [px, pz, py = 0] = snapRoad(x, z); if (goal !== flag) flag.back = goal; flag.at = [px, pz]; flag.y = py; flagPole.position.set(px, py, pz); goal = flag; }
 const unmark = () => { goal = flag.back && flag.back.open !== false && !(flag.back.event && done[flag.back.event.id]) ? flag.back : suggest(); };
 const nextGoal = () => { const list = spots.filter(s => s.open); goal = list[(list.indexOf(goal) + 1) % list.length]; };
@@ -533,7 +545,7 @@ function loadBest(id, track) { // um recorde por carro e circuito; o do E34 no 1
   try { best = JSON.parse(local.getItem(bestKey)); } catch { /* recorde ilegível: começa do zero */ }
   if (!(best?.time > 0 && Array.isArray(best.times))) best = null; else if (!validPath(best.path)) delete best.path;
   $('best').textContent = best ? fmt(best.time) : '–';
-  $('record').textContent = best ? `Seu recorde: ${fmt(best.time)}` : 'Sem recorde ainda';
+  $('record').textContent = best ? diz`Seu recorde: ${fmt(best.time)}` : diz('Sem recorde ainda');
 }
 let cornerTimer = 0;
 const cornerRows = [...$('corner').querySelectorAll('div')];
@@ -547,7 +559,7 @@ function scrape({ n: [nx, nz], force }) {
 function onEvent(e) {
   if (e.type === 'shift') { audio?.shift(); flashShift(QUALITY[e.quality], SHADE[e.quality]); rumble(0.1, e.quality === 'perfect' ? 0.3 : 0.7, 0.4); }
   if (e.type === 'launch') { flashShift(TAKEOFF[e.quality], SHADE[e.quality]); $('talk').hidden = true; }
-  if (e.type === 'broke') { audio?.crash(9); flashShift('Motor quebrado', '#ff6b6b'); }
+  if (e.type === 'broke') { audio?.crash(9); flashShift(diz('Motor quebrado'), '#ff6b6b'); }
   if (e.type === 'hit') { scrape(e); audio?.crash(e.force); chase.hit(e.force); buzz = 0; rumble(0.2, e.force * 0.12, e.force * 0.2); }
   if (e.type === 'lap') {
     $('last').textContent = fmt(e.time);
@@ -558,7 +570,7 @@ function onEvent(e) {
     }
   }
   if (e.type === 'corner' && race?.player.time === null) {
-    const [word, color] = e.total >= 95 ? ['PERFEITA', '#5dffa0'] : e.total >= 85 ? ['ÓTIMA', '#5dffa0'] : e.total >= 70 ? ['BOA', '#ffc53d'] : e.total >= 50 ? ['REGULAR', '#ffc53d'] : learning() ? ['QUASE', '#ffc53d'] : ['RUIM', '#ff6b6b'];
+    const [word, color] = e.total >= 95 ? [diz('PERFEITA'), '#5dffa0'] : e.total >= 85 ? [diz('ÓTIMA'), '#5dffa0'] : e.total >= 70 ? [diz('BOA'), '#ffc53d'] : e.total >= 50 ? [diz('REGULAR'), '#ffc53d'] : learning() ? [diz('QUASE'), '#ffc53d'] : [diz('RUIM'), '#ff6b6b'];
     const h = $('corner').querySelector('h2'); h.textContent = `${word} +${e.points}`; h.style.color = color;
     [e.entry, e.apex, e.exit].forEach((v, i) => { cornerRows[i].querySelector('i').style.transform = `scaleX(${v / 100})`; cornerRows[i].querySelector('b').textContent = Math.round(v); });
     $('corner').querySelector('p').textContent = e.tip;
@@ -586,8 +598,8 @@ function hud(rpm, gear) {
   $('rpm').firstChild.style.background = rpm > 7000 ? '#ff4d5e' : '';
   $('nitro').firstChild.style.transform = `scaleX(${world.nitro})`;
   $('lap').textContent = world.lapOn ? fmt(world.lapT) : '0:00.00';
-  $('points').textContent = world.score.toLocaleString('pt-BR');
-  $('streak').textContent = world.streak > 1 ? `${world.streak} curvas seguidas, x${Math.min(5, world.streak)}` : '';
+  $('points').textContent = world.score.toLocaleString(LOCALE);
+  $('streak').textContent = world.streak > 1 ? diz`${world.streak} curvas seguidas, x${Math.min(5, world.streak)}` : '';
   const ref = best?.times[world.idx], now = world.times[world.idx], d = $('delta');
   if (world.lapOn && ref != null && now !== undefined) { const v = now - ref; d.textContent = (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2); d.className = v <= 0 ? 'up' : 'down'; }
   if (config.quality <= 0.5 && (radarOff = !radarOff)) return; // máquina fraca: o radar se redesenha quadro sim, quadro não
@@ -611,12 +623,12 @@ function hud(rpm, gear) {
     if (s.home) house(map, x, y, 1); else { if (s.goals) diamond(map, x, y, 9); else { map.beginPath(); map.arc(x, y, 7, 0, 7); } map.fillStyle = s.color; map.fill(); map.stroke(); } }
   map.save(); map.translate(C, C); map.rotate(-world.h); map.beginPath(); for (const p of [[0, -10], [7, 8], [0, 4], [-7, 8]]) map.lineTo(...p); map.closePath(); map.lineWidth = 3; map.strokeStyle = '#05060c'; map.stroke(); map.fillStyle = '#fff'; map.fill(); map.restore();
 }
-const chiefsOf = e => new Intl.ListFormat('pt-BR').format([e.boss].flat().map(b => BOSSES[b].name));
+const chiefsOf = e => new Intl.ListFormat(LOCALE).format([e.boss].flat().map(b => BOSSES[b].name));
 // [título, explicação] de um ponto da cidade, para o aviso na rua e para o mapa
-const placeName = (x, z, y = 0) => y > 0.5 && nearest(x, z, false, y).s?.[8] || district(x, z, y); // as rodovias suspensas têm nome próprio
-const climb = s => (s.at[3] ?? s.y ?? 0) > 3 && world.y < 3 ? ' Fica no viaduto: suba por uma das rampas, em laranja no mapa.' : '';
+const placeName = (x, z, y = 0) => y > 0.5 && nearest(x, z, false, y).s?.[8] || diz(district(x, z, y)); // as rodovias suspensas têm nome próprio
+const climb = s => (s.at[3] ?? s.y ?? 0) > 3 && world.y < 3 ? diz(' Fica no viaduto: suba por uma das rampas, em laranja no mapa.') : '';
 const placeOf = e => e.title ?? venue(e.track).name;
-const describe = s => { const e = s.event; if (s.flee) { const b = escapes.best(s); return [s.name, s.open ? `Suma da vista da polícia, no nível ${s.level}. Bronze até ${clock(s.times[0])}, prata ${clock(s.times[1])} e ouro ${clock(s.times[2])}.${b ? ` Seu tempo: ${clock(b)}` : ''}` : `Abre com ${NEED} medalhas`]; } if (s.mark) return [`Marcador: ${placeName(...s.at, s.y)}`, 'Um lugar escolhido por você. Some quando você chega.']; if (s.goals) { const b = radars.best(s), n = levelOf(s, b); return [`Radar: ${s.name}`, `Passe o mais rápido que puder, em qualquer sentido. Bronze ${s.goals[0]}, prata ${s.goals[1]} e ouro ${s.goals[2]} km/h. ${b ? `Seu recorde: ${b} km/h, ${n ? MEDALS[n].toLowerCase() : 'ainda sem medalha'}` : 'Você ainda não passou por aqui'}. ${n < 3 ? `As três metas pagam ${cash(2500)} no total` : 'Todas as metas cumpridas'}`]; } return s.home ? ['Garagem', 'Trocar de carro ou modificar'] : [`${s.name}: ${placeOf(e)}`, s.open ? `${e.type === 'drag' ? `${STRIPS[e.track].length} metros`  : e.span ? e.tip : `${e.laps} volta${e.laps > 1 ? 's' : ''}`}. ${e.id === 'final' ? `Contra ${chiefsOf(e)}, os três melhores chefes` : e.boss ? `${BOSSES[e.boss].name}: ${BOSSES[e.boss].bio}` : { race: 'Três rivais: Navalha, Neblina e Faísca', time: 'Vale a sua melhor volta', line: 'Vale a média das notas nas curvas', curve: 'Largada em movimento. Vale a nota da freada, do traçado e da saída de cada curva', drag: 'Três rivais e marcha na mão: troque na faixa verde' }[e.type]}. ${['race', 'drag'].includes(e.type) ? `Rivais no nível ${tierOf(done)} de ${TIERS}. ` : ''}${e.rain ? 'Pista molhada: menos aderência para todos, então freie mais cedo. ' : ''}${e.boss ? done[e.id] ? 'Você já venceu. Vencer de novo' : 'Só a vitória vale: ela' : `Sua medalha: ${done[e.id] ? MEDALS[done[e.id]] : 'nenhuma'}. O ouro`} paga ${cash(pay(e, done[e.id] ?? 0, 3))}` : e.id === 'final' ? `Fechado: vença todos os chefes. ${region(e).some(o => done[o.id]) ? `Faltam ${chiefsOf({ boss: region(e).filter(o => !done[o.id]).map(o => o.boss) })}` : 'São oito, um por circuito'}` : e.boss ? `Fechado: falta medalha neste circuito em ${new Intl.ListFormat('pt-BR').format(region(e).filter(o => !done[o.id]).map(o => typeOf(o).name.toLowerCase()))}` : `Fechado: precisa de ${e.need} estrelas, você tem ${stars(done)}`]; };
+const describe = s => { const e = s.event; if (s.flee) { const b = escapes.best(s); return [s.name, s.open ? diz`Suma da vista da polícia, no nível ${s.level}. Bronze até ${clock(s.times[0])}, prata ${clock(s.times[1])} e ouro ${clock(s.times[2])}.${b ? diz` Seu tempo: ${clock(b)}` : ''}` : diz`Abre com ${NEED} medalhas`]; } if (s.mark) return [diz`Marcador: ${placeName(...s.at, s.y)}`, diz('Um lugar escolhido por você. Some quando você chega.')]; if (s.goals) { const b = radars.best(s), n = levelOf(s, b); return [diz`Radar: ${s.name}`, diz`Passe o mais rápido que puder, em qualquer sentido. Bronze ${s.goals[0]}, prata ${s.goals[1]} e ouro ${s.goals[2]} km/h. ${b ? diz`Seu recorde: ${b} km/h, ${n ? MEDALS[n].toLowerCase() : diz('ainda sem medalha')}` : diz('Você ainda não passou por aqui')}. ${n < 3 ? diz`As três metas pagam ${cash(2500)} no total` : diz('Todas as metas cumpridas')}`]; } return s.home ? [diz('Garagem'), diz('Trocar de carro ou modificar')] : [`${s.name}: ${placeOf(e)}`, s.open ? diz`${e.type === 'drag' ? diz`${STRIPS[e.track].length} metros`  : e.span ? e.tip : diz`${e.laps} volta${e.laps > 1 ? 's' : ''}`}. ${e.id === 'final' ? diz`Contra ${chiefsOf(e)}, os três melhores chefes` : e.boss ? `${BOSSES[e.boss].name}: ${BOSSES[e.boss].bio}` : { race: diz('Três rivais: Navalha, Neblina e Faísca'), time: diz('Vale a sua melhor volta'), line: diz('Vale a média das notas nas curvas'), curve: diz('Largada em movimento. Vale a nota da freada, do traçado e da saída de cada curva'), drag: diz('Três rivais e marcha na mão: troque na faixa verde') }[e.type]}. ${['race', 'drag'].includes(e.type) ? diz`Rivais no nível ${tierOf(done)} de ${TIERS}. ` : ''}${e.rain ? diz('Pista molhada: menos aderência para todos, então freie mais cedo. ') : ''}${e.boss ? done[e.id] ? diz('Você já venceu. Vencer de novo') : diz('Só a vitória vale: ela') : diz`Sua medalha: ${done[e.id] ? MEDALS[done[e.id]] : diz('nenhuma')}. O ouro`} paga ${cash(pay(e, done[e.id] ?? 0, 3))}` : e.id === 'final' ? diz`Fechado: vença todos os chefes. ${region(e).some(o => done[o.id]) ? diz`Ainda faltam ${chiefsOf({ boss: region(e).filter(o => !done[o.id]).map(o => o.boss) })}` : diz('São nove, um por circuito')}` : e.boss ? diz`Fechado: falta medalha neste circuito em ${new Intl.ListFormat(LOCALE).format(region(e).filter(o => !done[o.id]).map(o => typeOf(o).name.toLowerCase()))}` : diz`Fechado: precisa de ${e.need} estrelas, você tem ${stars(done)}`]; };
 // Caminho pelas ruas até o destino. A conta pesada só é refeita quando o destino muda; com o carro andando, basta seguir a árvore
 const level = s => s.at[3] ?? s.y ?? 0; let way = null, wayTree = null, wayKey = '', wayIn = 0, reach = null;
 function findWay(now) {
@@ -635,16 +647,16 @@ function cityHud(dt) {
   findWay(); const to = way ? ahead(way.pts, 45) : goal.at, [dx, dz] = [to[0] - world.x, to[1] - world.z]; // a seta aponta para o caminho, não para o destino em linha reta
   const near = duelHud(); if (talkFor > 0 && (talkFor -= dt) <= 0) $('talk').hidden = true; p.hidden = !s;
   if (near !== null && !s) {
-    p.hidden = false; $('talk').hidden = true; $('pkey').hidden = true; $('pname').textContent = `${foe.name}, de ${rideOf(foe)}`; $('pinfo').textContent = near ? `${near} para desafiar` : `Quem abrir ${GAP} metros vence. Vale ${cash(PURSE[foe.tier - 1])}`;
+    p.hidden = false; $('talk').hidden = true; $('pkey').hidden = true; $('pname').textContent = diz`${foe.name}, de ${rideOf(foe)}`; $('pinfo').textContent = near ? diz`${near} para desafiar` : diz`Quem abrir ${GAP} metros vence. Vale ${cash(PURSE[foe.tier - 1])}`;
   } else if (s) {
     const text = describe(s);
-    $('pname').textContent = text[0]; $('pinfo').textContent = s.event?.id === LESSON && !done[LESSON] ? `Duas voltas contra três rivais. Chegue entre os três primeiros e ganhe até ${cash(s.event.prize)}` : text[1]; $('pkey').hidden = !s.open; $('pkey').lastChild.textContent = s.flee ? ' para começar a fuga' : ' para entrar';
+    $('pname').textContent = text[0]; $('pinfo').textContent = s.event?.id === LESSON && !done[LESSON] ? diz`Duas voltas contra três rivais. Chegue entre os três primeiros e ganhe até ${cash(s.event.prize)}` : text[1]; $('pkey').hidden = !s.open; $('pkey').lastChild.textContent = s.flee ? diz(' para começar a fuga') : diz(' para entrar');
   } else if (!hunt && !stars(done) && goal.event?.id === LESSON) { // primeira saída: como chegar à primeira corrida
-    p.hidden = false; $('pkey').hidden = true; $('pname').textContent = 'Sua primeira corrida'; $('pinfo').textContent = way?.meters < 60 ? `É logo ali: pare dentro do círculo e aperte ${padOn ? 'X' : 'Enter'}` : `Siga a ${config.guide ? 'faixa amarela no chão' : 'seta amarela no alto da tela'}, por ${far(goal)}. ${padOn ? 'Gatilho direito acelera, esquerdo freia' : 'W acelera, S freia, A e D viram'}`;
+    p.hidden = false; $('pkey').hidden = true; $('pname').textContent = diz('Sua primeira corrida'); $('pinfo').textContent = way?.meters < 60 ? diz`É logo ali: pare dentro do círculo e aperte ${padOn ? 'X' : 'Enter'}` : diz`Siga a ${config.guide ? diz('faixa amarela no chão') : diz('seta amarela no alto da tela')}, por ${far(goal)}. ${padOn ? diz('Gatilho direito acelera, esquerdo freia') : diz('W acelera, S freia, A e D viram')}`;
   }
-  $('where').textContent = placeName(world.x, world.z, world.y); $('stars').textContent = `${stars(done)} de ${EVENTS.length * 3} estrelas, ${cash(shop.money)}`;
+  $('where').textContent = placeName(world.x, world.z, world.y); $('stars').textContent = diz`${stars(done)} de ${EVENTS.length * 3} estrelas, ${cash(shop.money)}`;
   $('target').textContent = goal.name + (goal.event ? `, ${placeOf(goal.event)}` : ''); $('dist').textContent = far(goal);
-  $('aim').textContent = goal.event ? how(goal.event) : goal.flee ? 'Suma da vista da polícia' : goal.goals && nextMark(goal) ? `Passe a ${nextMark(goal)} km/h ou mais` : '';
+  $('aim').textContent = goal.event ? how(goal.event) : goal.flee ? diz('Suma da vista da polícia') : goal.goals && nextMark(goal) ? diz`Passe a ${nextMark(goal)} km/h ou mais` : '';
   $('arrow').style.rotate = `${-left(dx, dz, camH)}rad`;
   for (const q of spots) q.light.material.opacity = (q === goal ? 0.7 : q.open ? 0.35 : 0.12) * clamp((Math.hypot(q.at[0] - world.x, q.at[1] - world.z) - 14) / 40, 0, 1); // some de perto, para não cegar
 }
@@ -652,7 +664,7 @@ function cityHud(dt) {
 // ---------- Contagem, posição e resultado ----------
 let beeped = 4, boardIn = 0, awarded = false;
 // Recados sobre os rivais: quem são, na largada, e quando erram
-const SLIPS = { over: 'passou do giro', soon: 'trocou cedo demais', late: 'freou tarde demais', early: 'freou cedo demais', exit: 'perdeu a saída' }; let talkFor = 0, finale = 0; // finale = segundos até a tela de encerramento
+const SLIPS = { over: diz('passou do giro'), soon: diz('trocou cedo demais'), late: diz('freou tarde demais'), early: diz('freou cedo demais'), exit: diz('perdeu a saída') }; let talkFor = 0, finale = 0; // finale = segundos até a tela de encerramento
 function say(lines, seconds) {
   $('talk').replaceChildren(...lines.map(([c, text]) => { const p = document.createElement('p'), b = document.createElement('b'); b.textContent = c.name; b.style.color = LOOKS[c.name].color; p.append(b, ' ' + text); return p; }));
   $('talk').hidden = !lines.length; talkFor = seconds;
@@ -662,10 +674,10 @@ function say(lines, seconds) {
 const novice = () => EVENTS.filter(e => done[e.id]).length < 3;
 const firstBuy = (spec, setup) => novice() && done[LESSON] && Object.keys(STAGES).every(k => setup[k] === stock(spec)[k]) && shop.money >= (shop.missing(spec.id, { ...stock(spec), tires: 's1' })?.price ?? Infinity);
 function advice(spec, setup) {
-  if (shop.lacks(spec.id)) return `${spec.name} abre com ${shop.opensAt(spec.id)} estrelas e custa ${cash(shop.carPrice(spec.id))}. Você tem ${stars(done)}. Ganhe medalhas na cidade.`;
-  if (!novice() || !shop.hasCar(spec.id)) return ''; if (!done[LESSON]) return `Sua primeira corrida fica aqui perto. Saia para a cidade e siga a ${config.guide ? 'faixa amarela no chão' : 'seta amarela'}.`;
-  if (firstBuy(spec, setup)) return 'Boa primeira compra: pneus de Rua. Com mais aderência, você sai mais rápido de cada curva.';
-  const e = nextMission(done, crowns); return `Próxima missão: ${typeOf(e).name}, ${placeOf(e)}. ${how(e)}.`;
+  if (shop.lacks(spec.id)) return diz`${spec.name} abre com ${shop.opensAt(spec.id)} estrelas e custa ${cash(shop.carPrice(spec.id))}. Você tem ${stars(done)}. Ganhe medalhas na cidade.`;
+  if (!novice() || !shop.hasCar(spec.id)) return ''; if (!done[LESSON]) return diz`Sua primeira corrida fica aqui perto. Saia para a cidade e siga a ${config.guide ? diz('faixa amarela no chão') : diz('seta amarela')}.`;
+  if (firstBuy(spec, setup)) return diz('Boa primeira compra: pneus de Rua. Com mais aderência, você sai mais rápido de cada curva.');
+  const e = nextMission(done, crowns); return diz`Próxima missão: ${typeOf(e).name}, ${placeOf(e)}. ${how(e)}.`;
 }
 const STRIP = 30, strip = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide })); let stripWay = null, stripKey = '', stripPath = [];
 { const g = strip.geometry, ix = []; for (let i = 0; i < STRIP - 1; i++) ix.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2); g.setIndex(ix); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(STRIP * 6), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(STRIP * 8), 4)); strip.frustumCulled = false; strip.renderOrder = 4; strip.visible = false; scene.add(strip); }
@@ -678,36 +690,36 @@ function paintStrip() {
   pts.forEach(([x, z, y, u, v], i) => { const a = 0.8 * clamp((i - 1) / 3, 0, 1) * clamp((pts.length - 1 - i) / 8, 0, 1); for (const s of [0, 1]) { const w = s ? -0.45 : 0.45; p.setXYZ(2 * i + s, x - v * w, y + 0.05, z + u * w); c.setXYZW(2 * i + s, 1, 0.56, 0.05, a); } }); p.needsUpdate = c.needsUpdate = true;
 }
 // Na primeira prova de cada tipo, uma frase diz o que vale
-const BRIEF = { line: 'Sem rivais. Cada curva vale nota pela freada, pelo traçado e pela saída: siga a faixa e freie quando ela ficar vermelha.', time: 'Sem rivais. Vale a sua melhor volta: freie com o carro reto e saia forte das curvas.', curve: 'O carro já larga andando. Cada curva vale nota pela freada, pelo traçado e pela saída.' };
+const BRIEF = { line: diz('Sem rivais. Cada curva vale nota pela freada, pelo traçado e pela saída: siga a faixa e freie quando ela ficar vermelha.'), time: diz('Sem rivais. Vale a sua melhor volta: freie com o carro reto e saia forte das curvas.'), curve: diz('O carro já larga andando. Cada curva vale nota pela freada, pelo traçado e pela saída.') };
 const firstOf = type => !EVENTS.some(e => e.type === type && done[e.id]);
 // Primeira corrida: no lugar dos recados, a aula. Cada frase fica pelo menos meio segundo, menos a de frear, que entra na hora
 const learning = () => event.id === LESSON && !done[LESSON]; let taught = 0;
 function teach(dt) {
   const me = race.player, ahead = Math.min(...race.cars.map(c => c !== me && c.dist > me.dist ? (c.dist - me.dist) * race.ds : Infinity)), text = me.time === null ? lesson(world, { clock: race.clock, n: race.notes.length, ahead, pad: padOn }) ?? '' : '', el = $('talk');
-  if ((taught += dt) < 0.5 && !text.startsWith('Freie') || text === el.textContent) return;
-  taught = 0; el.textContent = text; el.hidden = !text; el.classList.toggle('stop', text.startsWith('Freie'));
+  if ((taught += dt) < 0.5 && !text.startsWith(diz('Freie')) || text === el.textContent) return;
+  taught = 0; el.textContent = text; el.hidden = !text; el.classList.toggle('stop', !!text && text.startsWith(diz('Freie')));
 }
-const introduce = () => event.id && BRIEF[event.type] && firstOf(event.type) ? ($('talk').textContent = BRIEF[event.type], $('talk').hidden = false, talkFor = 9) : race.drag && firstOf('drag') ? ($('talk').textContent = padOn ? 'Segure o ponteiro na faixa verde com o gatilho até o sinal abrir. RB troca de marcha: aperte quando acender verde.' : 'Use W para manter o ponteiro na faixa verde até o sinal abrir. Espaço troca de marcha: aperte quando acender verde.', $('talk').hidden = false, talkFor = 9) : say(race.cars.filter(c => !c.player).map(c => [c, c.bio]), 5);
+const introduce = () => event.id && BRIEF[event.type] && firstOf(event.type) ? ($('talk').textContent = BRIEF[event.type], $('talk').hidden = false, talkFor = 9) : race.drag && firstOf('drag') ? ($('talk').textContent = padOn ? diz('Segure o ponteiro na faixa verde com o gatilho até o sinal abrir. RB troca de marcha: aperte quando acender verde.') : diz('Use W para manter o ponteiro na faixa verde até o sinal abrir. Espaço troca de marcha: aperte quando acender verde.'), $('talk').hidden = false, talkFor = 9) : say(race.cars.filter(c => !c.player).map(c => [c, c.bio]), 5);
 // Aviso da pista molhada, na contagem, em cima dos recados dos rivais
-function soak() { const p = document.createElement('p'), b = document.createElement('b'); b.textContent = 'Pista molhada.'; b.style.color = typeOf(event).color; p.append(b, ' Menos aderência: freie mais cedo e acelere com calma'); $('talk').prepend(p); $('talk').hidden = false; talkFor = 6; }
+function soak() { const p = document.createElement('p'), b = document.createElement('b'); b.textContent = diz('Pista molhada.'); b.style.color = typeOf(event).color; p.append(b, diz(' Menos aderência: freie mais cedo e acelere com calma')); $('talk').prepend(p); $('talk').hidden = false; talkFor = 6; }
 const row = (tag, cells) => { const tr = document.createElement('tr'); cells.forEach(c => { const td = document.createElement(tag); td.textContent = c; tr.append(td); }); return tr; };
 function raceHud(dt) {
   if (race.player.time !== null && !flagged) finish();
   const { clock, player } = race, n = Math.ceil(-clock), { type } = event;
   if (clock < 0 && n < beeped) { beeped = n; $('count').textContent = n; audio?.beep(); }
-  if (clock >= 0 && beeped > 0) { beeped = 0; $('count').textContent = 'JÁ!'; audio?.go(); }
+  if (clock >= 0 && beeped > 0) { beeped = 0; $('count').textContent = diz('JÁ!'); audio?.go(); }
   if (clock > 1) $('count').textContent = '';
   if (learning()) { teach(dt); race.slips.length = 0; }
   if (talkFor > 0 && (talkFor -= dt) <= 0) $('talk').hidden = true;
-  for (const { car: c, by, slip } of race.slips.splice(0)) if (clock > 2 && player.time === null && (by === player || Math.hypot(c.w.x - world.x, c.w.z - world.z) < 60)) say([[c, `${SLIPS[slip ?? c.slip]}${by === player ? ' com você colado' : ''}`]], 2.4);
+  for (const { car: c, by, slip } of race.slips.splice(0)) if (clock > 2 && player.time === null && (by === player || Math.hypot(c.w.x - world.x, c.w.z - world.z) < 60)) say([[c, `${SLIPS[slip ?? c.slip]}${by === player ? diz(' com você colado') : ''}`]], 2.4);
   if ((boardIn -= dt) > 0) return; // quatro vezes por segundo basta para ler
   boardIn = 0.25;
-  if (event === TEST) { $('raim').textContent = ''; $('pos').textContent = 'Test-drive'; $('lapn').textContent = `Volta ${Math.max(0, Math.floor(player.dist / race.N)) + 1}. Esc abre o menu`; $('board').replaceChildren(); return; }
+  if (event === TEST) { $('raim').textContent = ''; $('pos').textContent = diz('Test-drive'); $('lapn').textContent = diz`Volta ${Math.max(0, Math.floor(player.dist / race.N)) + 1}. Esc abre o menu`; $('board').replaceChildren(); return; }
   const order = ranking(race), pos = order.indexOf(player), goal3 = goals(event, race), show = v => type === 'time' ? fmt(v) : Math.round(v);
-  $('lapn').textContent = race.drag ? `${Math.max(0, Math.ceil((race.length - player.s) / 10) * 10)} m para a chegada` : event.span ? `Curva ${Math.min(race.curves, race.notes.length + 1)} de ${race.curves}` : `Volta ${clamp(Math.floor(player.dist / race.N) + 1, 1, race.laps)} de ${race.laps}`;
+  $('lapn').textContent = race.drag ? diz`${Math.max(0, Math.ceil((race.length - player.s) / 10) * 10)} m para a chegada` : event.span ? diz`Curva ${Math.min(race.curves, race.notes.length + 1)} de ${race.curves}` : diz`Volta ${clamp(Math.floor(player.dist / race.N) + 1, 1, race.laps)} de ${race.laps}`;
   const versus = type === 'race' || type === 'drag'; $('raim').textContent = versus && event.id ? how(event) : '';
   if (versus) {
-    $('pos').textContent = `${pos + 1}º`;
+    $('pos').textContent = nth(pos + 1);
     $('board').replaceChildren(...order.map((c, i) => {
       if (race.drag) { const m = Math.round(c.s - player.s), tr = row('td', [i + 1, c.name, c.player || clock < 0 || c.time !== null ? '' : `${m < 0 ? '−' : '+'}${Math.abs(m)} m`]); tr.style.color = c.player ? '#ffc53d' : LOOKS[c.name].color; return tr; }
       const g = c.player ? 0 : gap(race, player, c);
@@ -723,31 +735,31 @@ function raceHud(dt) {
   const got = medal(event, race);
   $('place').textContent = headline(pos, got);
   $('rstars').replaceChildren(...(event.id ? [make('b', '★'.repeat(got)), '★'.repeat(3 - got)] : []));
-  $('table').replaceChildren(...(versus ? [row('th', ['', 'Piloto', 'Carro', 'Tempo']), ...order.map((c, i) => {
-    const tr = row('td', [`${i + 1}º`, c.player ? 'Você' : `${c.name} (${c.level})`, CARS.find(s => s.id === c.id).name, c.time === null ? 'na pista' : c.out ? 'quebrou' : i === 0 ? fmt(c.time) : `+${(c.time - order[0].time).toFixed(2)} s`]);
+  $('table').replaceChildren(...(versus ? [row('th', ['', diz('Piloto'), diz('Carro'), diz('Tempo')]), ...order.map((c, i) => {
+    const tr = row('td', [nth(i + 1), c.player ? diz('Você') : `${c.name} (${c.level})`, CARS.find(s => s.id === c.id).name, c.time === null ? diz('na pista') : c.out ? diz('quebrou') : i === 0 ? fmt(c.time) : `+${(c.time - order[0].time).toFixed(2)} s`]);
     if (c.player) tr.className = 'me'; return tr;
-  })] : [row('th', ['', type === 'time' ? 'Melhor volta' : 'Nota média']), ...[3, 2, 1].map(m => row('td', [MEDALS[m], show(goal3[m - 1])])), ...(event.span ? ['Freada', 'Traçado', 'Saída'].map((n, k) => row('td', [n, Math.round(race.parts.reduce((s, p) => s + p[k], 0) / Math.max(1, race.parts.length))])) : []), Object.assign(row('td', ['Você', type === 'time' ? race.best ? fmt(race.best) : '–' : Math.round(average(race))]), { className: 'me' })]));
+  })] : [row('th', ['', type === 'time' ? diz('Melhor volta') : diz('Nota média')]), ...[3, 2, 1].map(m => row('td', [MEDALS[m], show(goal3[m - 1])])), ...(event.span ? [diz('Freada'), diz('Traçado'), diz('Saída')].map((n, k) => row('td', [n, Math.round(race.parts.reduce((s, p) => s + p[k], 0) / Math.max(1, race.parts.length))])) : []), Object.assign(row('td', [diz('Você'), type === 'time' ? race.best ? fmt(race.best) : '–' : Math.round(average(race))]), { className: 'me' })]));
   if (awarded) return;
   awarded = true; shown = performance.now(); $('result').hidden = false; $('talk').hidden = true; $('tocity').hidden = !event.id; $('corner').classList.remove('on');
-  const before = EVENTS.filter(e => isOpen(e, done)).length, was = tierOf(done), shut = CARS.filter(c => !NPC.includes(c.id) && shop.lacks(c.id)), old = done[event.id] ?? 0; let chief = null, won = 0, note = 'Corrida rápida não paga prêmio. Os eventos da cidade pagam.';
+  const before = EVENTS.filter(e => isOpen(e, done)).length, was = tierOf(done), shut = CARS.filter(c => !NPC.includes(c.id) && shop.lacks(c.id)), old = done[event.id] ?? 0; let chief = null, won = 0, note = diz('Corrida rápida não paga prêmio. Os eventos da cidade pagam.');
   if (event.id) {
     won = pay(event, old, got); if (won) shop.earn(won);
     if (got > old) { done[event.id] = got; if (!demo) store.set('ucg-carreira', done); }
     const more = EVENTS.filter(e => isOpen(e, done)).length - before, next = EVENTS.filter(e => !e.boss && !isOpen(e, done)).sort((a, b) => a.need - b.need)[0]; chief = !event.boss && got && !old && EVENTS.find(e => e.boss === event.track && isOpen(e, done));
-    note = `${won ? `Você ganhou ${cash(won)}. ` : ''}${got > old ? `+${got - old} ${got - old > 1 ? 'estrelas' : 'estrela'}. ` : ''}${more ? `${more > 1 ? `${more} eventos novos abertos` : 'Evento novo aberto'} na cidade!` : next ? `${next.need - stars(done) > 1 ? `Faltam ${next.need - stars(done)} estrelas` : 'Falta 1 estrela'} para o próximo evento.` : ''}`;
+    note = `${won ? diz`Você ganhou ${cash(won)}. ` : ''}${got > old ? `+${got - old} ${got - old > 1 ? diz('estrelas') : diz('estrela')}. ` : ''}${more ? diz`${more > 1 ? diz`${more} eventos novos abertos` : diz('Evento novo aberto')} na cidade!` : next ? diz`${next.need - stars(done) > 1 ? diz`Faltam ${next.need - stars(done)} estrelas` : diz('Falta 1 estrela')} para o próximo evento.` : ''}`;
   }
-  if (race.rematch && got && !crowns.has(event.id)) { crowns.add(event.id); shop.earn(event.prize); if (!demo) store.set('ucg-coroas', [...crowns]); shop.legend = crowns.size === CROWNS.length; note = `Coroa ${crowns.size} de ${CROWNS.length}! Você ganhou ${cash(won + event.prize)}. ${shop.legend ? 'A cidade tem uma lenda: a pintura Ouro da Lenda está na garagem, na aba Pintura.' : ''}`; }
-  tally.races++; if (['race', 'drag'].includes(type) && !pos) tally.wins++; keepTally();
-  if (event.span && race.parts.length) { const mean = [0, 1, 2].map(k => race.parts.reduce((s, p) => s + p[k], 0)), k = mean.indexOf(Math.min(...mean)); if (got < 3) note += ` ${['Sua freada pode melhorar: freie mais tarde, forte e reto', 'Chegue mais perto da faixa por dentro da curva', 'Segure um pouco a entrada e acelere mais cedo na saída'][k]}. Enter repete.`; }
-  if (race.drag) note += ` ${player.out ? 'O motor não aguentou: troque antes de o ponteiro chegar ao vermelho.' : `${TAKEOFF[player.launch]}. Trocas perfeitas: ${player.shifts.filter(q => q === 'perfect').length} de ${player.shifts.length}.`}`;
-  if (tierOf(done) > was) note += ` Os rivais melhoraram: agora correm no nível ${tierOf(done)} de ${TIERS}, então cuide do seu carro.`;
-  const freed = shut.filter(c => !shop.lacks(c.id)).map(c => c.name); if (freed.length) note += ` ${freed.length > 1 ? 'Carros liberados' : 'Carro liberado'} na garagem: ${freed.join(' e ')}.`;
-  if (chief) note += ` ${BOSSES[chief.boss].name}, chefe do circuito, quer um duelo com você.`;
-  const then = got && !old && !chief && nextMission(done, crowns); if (then) note += ` Próxima missão: ${typeOf(then).name}, ${placeOf(then)}.`;
-  const reward = event.id === LESSON && got > 0 && !old; $('result').classList.toggle('shop', reward); if (reward) note = `Você ganhou ${cash(won)}: passe na garagem e compre a primeira peça.${got < 3 ? ' Pódio melhor paga a diferença.' : ''}`;
-  if (event.id === LESSON && !got) note = 'Chegue entre os três primeiros para ganhar o prêmio. Olhe a cor da faixa e tente de novo.';
-  const talker = event.boss && BOSSES[event.id === 'final' ? 'anel' : event.boss]; if (talker) note = `${talker.name}: “${event.id === 'final' ? pos ? 'Os chefes ainda mandam aqui.' : 'Os chefes agora respondem a você.' : talker[pos ? 'lose' : 'win']}” ${note}`;
-  if (!demo && event.id !== 'final' && !old && got && isOpen(EVENTS.at(-1), done) && !done.final) note += ' A Última Volta está aberta.';
+  if (race.rematch && got && !crowns.has(event.id)) { crowns.add(event.id); shop.earn(event.prize); if (!demo) store.set('ucg-coroas', [...crowns]); shop.legend = crowns.size === CROWNS.length; note = diz`Coroa ${crowns.size} de ${CROWNS.length}! Você ganhou ${cash(won + event.prize)}. ${shop.legend ? diz('A cidade tem uma lenda: a pintura Ouro da Lenda está na garagem, na aba Pintura.') : ''}`; }
+  tally.races++; if (['race', 'drag'].includes(type) && !pos) tally.wins++; saveGame();
+  if (event.span && race.parts.length) { const mean = [0, 1, 2].map(k => race.parts.reduce((s, p) => s + p[k], 0)), k = mean.indexOf(Math.min(...mean)); if (got < 3) note += diz` ${[diz('Sua freada pode melhorar: freie mais tarde, forte e reto'), diz('Chegue mais perto da faixa por dentro da curva'), diz('Segure um pouco a entrada e acelere mais cedo na saída')][k]}. Enter repete.`; }
+  if (race.drag) note += ` ${player.out ? diz('O motor não aguentou: troque antes de o ponteiro chegar ao vermelho.') : diz`${TAKEOFF[player.launch]}. Trocas perfeitas: ${player.shifts.filter(q => q === 'perfect').length} de ${player.shifts.length}.`}`;
+  if (tierOf(done) > was) note += diz` Os rivais melhoraram: agora correm no nível ${tierOf(done)} de ${TIERS}, então cuide do seu carro.`;
+  const freed = shut.filter(c => !shop.lacks(c.id)).map(c => c.name); if (freed.length) note += diz` ${freed.length > 1 ? diz('Carros liberados') : diz('Carro liberado')} na garagem: ${freed.join(diz(' e '))}.`;
+  if (chief) note += diz` ${BOSSES[chief.boss].name}, chefe do circuito, quer um duelo com você.`;
+  const then = got && !old && !chief && nextMission(done, crowns); if (then) note += diz` Próxima missão: ${typeOf(then).name}, ${placeOf(then)}.`;
+  const reward = event.id === LESSON && got > 0 && !old; $('result').classList.toggle('shop', reward); if (reward) note = diz`Você ganhou ${cash(won)}: passe na garagem e compre a primeira peça.${got < 3 ? diz(' Pódio melhor paga a diferença.') : ''}`;
+  if (event.id === LESSON && !got) note = diz('Chegue entre os três primeiros para ganhar o prêmio. Olhe a cor da faixa e tente de novo.');
+  const talker = event.boss && BOSSES[event.id === 'final' ? 'anel' : event.boss]; if (talker) note = `${talker.name}: “${event.id === 'final' ? pos ? diz('Os chefes ainda mandam aqui.') : diz('Os chefes agora respondem a você.') : talker[pos ? 'lose' : 'win']}” ${note}`;
+  if (!demo && event.id !== 'final' && !old && got && isOpen(EVENTS.at(-1), done) && !done.final) note += diz(' A Última Volta está aberta.');
   if (event.id === 'final' && got && !old) finale = 3.5;
   $('news').textContent = note;
 }
@@ -758,8 +770,9 @@ const root = () => mode === 'garage' ? 'title' : 'main'; // na garagem o menu é
 function panel(name) {
   if (name === 'main') { if (direct) return resume(); name = root(); }
   for (const p of panels) p.hidden = p.dataset.panel !== name;
-  if (name === root()) homeInfo(); if (name === 'end') fillEnd(); $('tend').hidden = !done.final;
+  if (name === root()) homeInfo(); if (name === 'leave') leaveInfo(); if (name === 'end') fillEnd(); $('tend').hidden = !done.final;
   if (name === 'map') { aim = null; seen = goal; eye.zoom = 1; bigMap(); }
+  if (name === 'config') { $('clang').disabled = mode !== 'garage'; $('lnote').textContent = mode === 'garage' ? diz('O jogo reabre no idioma escolhido, sem perder nada.') : diz('Para trocar o idioma, volte ao menu principal.'); }
   if (name === 'saves') return saves();
   if (name === 'tasks') { tasks(); if (!$('kgo').hidden) return $('kgo').focus(); }
   panels.find(p => !p.hidden).querySelector('button, input').focus();
@@ -768,19 +781,28 @@ function pause(name = 'main') {
   if (mode === 'garage' || paused || fading) return;
   paused = true; keys.clear();
   audio?.update({ cars: live.map(() => ({ revs: 0, load: 0, speed: 0, gain: 0 })), slip: 0, speed: 0, boost: 0 });
-  $('pwhere').textContent = mode === 'city' ? placeName(world.x, world.z, world.y) : event === TEST ? 'Test-drive' : `${typeOf(event).name}: ${placeOf(event)}`;
-  $('quit').firstChild.textContent = mode === 'city' ? 'Menu principal' : event === TEST ? 'Voltar para a garagem' : 'Sair da corrida';
+  $('pwhere').textContent = mode === 'city' ? placeName(world.x, world.z, world.y) : event === TEST ? diz('Test-drive') : `${typeOf(event).name}: ${placeOf(event)}`;
+  $('quit').firstChild.textContent = mode === 'city' ? diz('Menu principal') : event === TEST ? diz('Voltar para a garagem') : diz('Sair da corrida');
   menu.showModal(); direct = false; panel(name); direct = name !== 'main';
 }
 // O que cada opção traz, embaixo do nome dela, e a carreira em números no canto
 const total = EVENTS.length * 3, meter = f => { const i = make('i', '', { className: 'meter' }); i.style.setProperty('--f', `${f * 100}%`); return i; };
 function homeInfo() {
-  const next = nextMission(done, crowns), town = mode === 'city', hints = { play: 'Escolha o carro e saia para a cidade', tasks: next ? `Próxima: ${typeOf(next).name}, ${placeOf(next)}` : 'Ouro em todos os eventos', config: 'Imagem, som, horário e clima', saves: `Perfil ${slot} em uso`, credits: 'Quem fez os carros, os sons e a cidade', end: 'Seus números e o que falta conquistar',
-    resume: town ? 'Voltar para a rua' : 'Voltar para a pista', map: town && goal ? `Seu destino está a ${far(goal)}` : 'Ver o circuito', quit: town ? 'Volta para a garagem' : event === TEST ? 'O teste acaba aqui' : 'Esta prova não vai contar' };
+  const next = nextMission(done, crowns), town = mode === 'city', hints = { play: diz('Escolha o carro e saia para a cidade'), tasks: next ? diz`Próxima: ${typeOf(next).name}, ${placeOf(next)}` : diz('Ouro em todos os eventos'), config: diz('Imagem, som, horário e clima'), saves: diz`Perfil ${slot} em uso`, credits: diz('Quem fez os carros, os sons e a cidade'), end: diz('Seus números e o que falta conquistar'),
+    resume: town ? diz('Voltar para a rua') : diz('Voltar para a pista'), map: town && goal ? diz`Seu destino está a ${far(goal)}` : diz('Ver o circuito'), save: demo ? diz('Na demonstração nada fica salvo') : keeper.at ? diz`Último salvamento: ${savedAt(keeper.at)}` : diz('Grava o progresso deste perfil'), quit: town ? diz('Volta para a garagem') : event === TEST ? diz('O teste acaba aqui') : diz('Esta prova não vai contar') };
   for (const s of menu.querySelectorAll('[data-hint]')) s.textContent = hints[s.dataset.hint] ?? '';
-  const facts = [['Estrelas', `${stars(done)} de ${total}`, stars(done) / total], ['Chefes', `${beaten(done)} de 9`, beaten(done) / 9], ...(done.final ? [['Coroas', `${crowns.size} de ${CROWNS.length}`, crowns.size / CROWNS.length]] : []), ['Dinheiro', cash(shop.money)], ['Carro', CARS.find(c => c.id === car.id)?.name]];
+  const facts = [[diz('Estrelas'), diz`${stars(done)} de ${total}`, stars(done) / total], [diz('Chefes'), diz`${beaten(done)} de ${9}`, beaten(done) / 9], ...(done.final ? [[diz('Coroas'), diz`${crowns.size} de ${CROWNS.length}`, crowns.size / CROWNS.length]] : []), [diz('Dinheiro'), cash(shop.money)], [diz('Carro'), CARS.find(c => c.id === car.id)?.name]];
   for (const ul of menu.querySelectorAll('.facts')) ul.replaceChildren(...facts.filter(f => f[1]).map(([n, v, f]) => { const li = make('li', ''); li.append(make('small', n), make('b', v)); if (f !== undefined) li.append(meter(f)); return li; }));
 }
+// Sair da cidade com algo por salvar: diz o que se perde e deixa escolher
+function leaveInfo() {
+  const min = Math.floor(keeper.time / 60), when = keeper.at ? diz`Desde o último salvamento (${savedAt(keeper.at)})` : diz('Desde que você começou'), km = (keeper.meters / 1000).toFixed(1).replace('.', COMMA);
+  $('lwhat').textContent = diz`${when}, você dirigiu ${min ? `${min} min` : diz('menos de 1 min')} e andou ${km} km. Se sair sem salvar, esses dados serão perdidos.${hunt ? diz(' A fuga em andamento termina sem prêmio.') : duel ? diz(' O desafio em andamento termina sem prêmio.') : ''}`;
+}
+const goHome = () => { resume(); fade(() => { openGarage(); showTitle(); }); };
+$('lsave').addEventListener('click', () => { if (saveGame()) goHome(); else $('lwhat').textContent = diz('Não consegui salvar: o navegador recusou. Libere espaço ou saia da janela anônima. Seu progresso de agora continua valendo enquanto o jogo estiver aberto.'); });
+$('lquit').addEventListener('click', () => { keeper.undo(); goHome(); });
+$('save').addEventListener('click', () => { const ok = saveGame(''); homeInfo(); if (!ok) $('save').lastChild.textContent = diz('Não consegui salvar: o navegador recusou'); });
 // Missões: a próxima, o caminho da carreira e tudo o que há para fazer. Escolher uma marca o destino e volta para a rua
 const onTasks = () => paused && !$('klist').closest('section').hidden, make = (tag, text, more) => Object.assign(document.createElement(tag), { textContent: text }, more);
 function garageTasks() { if (paused || fading || document.body.classList.contains('fade')) return; paused = true; menu.showModal(); panel('tasks'); direct = true; }
@@ -788,16 +810,16 @@ function pick(s) { goal = s; resume(); if (mode === 'city') audio?.ding(); }
 function tasks() {
   const next = nextMission(done, crowns), now = race && event.id ? event : next, spot = e => spots.find(s => s.event === e), busy = !!race;
   const steps = career(done, crowns), at = steps.findIndex(p => !p[2]);
-  $('kpath').replaceChildren(...steps.map(([name, how, ok], i) => { const li = make('li', `${name}${how ? `, ${how}` : ok ? ', feita' : ''}`, { className: ok ? 'ok' : '' }); if (i === at) li.setAttribute('aria-current', 'step'); return li; }));
-  $('ktag').textContent = race && event.id ? 'Você está nesta prova' : 'Próxima missão'; $('kname').textContent = now ? `${typeOf(now).name}: ${placeOf(now)}` : 'Tudo feito'; $('know').style.setProperty('--c', now ? typeOf(now).color : '#ffc53d');
-  $('kwhy').textContent = now ? `${how(now)}. ${why(now, done)}${mode === 'city' ? ` Fica a ${far(spot(now))}.${climb(spot(now))}` : ''}` : 'Você tem ouro em todos os eventos da cidade.'; $('kgo').hidden = !next || busy; $('kgo').onclick = () => pick(spot(next));
-  $('kstars').replaceChildren(make('b', `${stars(done)} de ${total} estrelas`), meter(stars(done) / total), `${busy ? 'Termine ou saia da prova para escolher outra missão.' : 'Escolha qualquer missão aberta para marcar o destino.'}`, make('small', `Rivais no nível ${tierOf(done)} de ${TIERS}. ${toNext(done) ? `Com mais ${toNext(done)} medalha${toNext(done) > 1 ? 's' : ''} em provas novas, eles melhoram.` : 'É o nível mais alto.'}`));
+  $('kpath').replaceChildren(...steps.map(([name, how, ok], i) => { const li = make('li', `${name}${how ? `, ${how}` : ok ? diz(', feita') : ''}`, { className: ok ? 'ok' : '' }); if (i === at) li.setAttribute('aria-current', 'step'); return li; }));
+  $('ktag').textContent = race && event.id ? diz('Você está nesta prova') : diz('Próxima missão'); $('kname').textContent = now ? `${typeOf(now).name}: ${placeOf(now)}` : diz('Tudo feito'); $('know').style.setProperty('--c', now ? typeOf(now).color : '#ffc53d');
+  $('kwhy').textContent = now ? `${how(now)}. ${why(now, done)}${mode === 'city' ? diz` Fica a ${far(spot(now))}.${climb(spot(now))}` : ''}` : diz('Você tem ouro em todos os eventos da cidade.'); $('kgo').hidden = !next || busy; $('kgo').onclick = () => pick(spot(next));
+  $('kstars').replaceChildren(make('b', diz`${stars(done)} de ${total} estrelas`), meter(stars(done) / total), `${busy ? diz('Termine ou saia da prova para escolher outra missão.') : diz('Escolha qualquer missão aberta para marcar o destino.')}`, make('small', diz`Rivais no nível ${tierOf(done)} de ${TIERS}. ${toNext(done) ? diz`Com mais ${toNext(done)} medalha${toNext(done) > 1 ? 's' : ''} em provas novas, eles melhoram.` : diz('É o nível mais alto.')}`));
   const item = (s, name, state, sub, pay, off) => { const b = make('button', '', { disabled: off || busy, onclick: () => pick(s) }); b.classList.toggle('shut', !!off); b.style.setProperty('--c', s.color); const l = make('span', name), r = make('span', state), m = MEDALS.indexOf(state); if (m > 0) r.prepend(make('b', `${'★'.repeat(m)} `, { className: 'medal' })); l.append(make('small', sub)); r.append(make('small', pay)); b.append(make('i', ''), l, r); if (s === goal) b.setAttribute('aria-current', 'true'); return b; };
-  const box = (name, full, of, rows, open) => { const d = make('details', '', { open, className: full === of ? 'ok' : '' }), top = make('summary', name); top.append(make('span', `${full} de ${of}`), meter(full / of)); d.append(top, ...rows); return d; };
+  const box = (name, full, of, rows, open) => { const d = make('details', '', { open, className: full === of ? 'ok' : '' }), top = make('summary', name); top.append(make('span', diz`${full} de ${of}`), meter(full / of)); d.append(top, ...rows); return d; };
   $('klist').replaceChildren(...GROUPS.map(g => box(g.name, g.events.filter(e => done[e.id]).length, g.events.length, g.events.map(e => { const no = lock(e, done), same = g.main && !e.span;
-    return item(spot(e), same ? typeOf(e).name : e.title ?? `${placeOf(e)}: ${TYPES[e.type].name.toLowerCase()}`, no || (e.boss ? crowns.has(e.id) ? 'Coroa' : done[e.id] ? done.final ? 'Revanche' : 'Vencido' : 'Aberto' : done[e.id] ? MEDALS[done[e.id]] : 'Aberto'), how(e) + (e.laps > 1 ? `, ${e.laps} voltas` : ''), mode === 'city' && !no ? far(spot(e)) : cash(e.prize), !!no); }), g.events.includes(now))),
-    box('Radares de velocidade', RADARS.filter(r => levelOf(r, radars.best(r))).length, RADARS.length, RADARS.map(r => item(r, r.name, MEDALS[levelOf(r, radars.best(r))], nextMark(r) ? `Passe a ${nextMark(r)} km/h ou mais` : 'Todas as metas cumpridas', mode === 'city' ? far(r) : '', false)), false),
-    box('Fugas da polícia', ESCAPES.filter(s => escapes.best(s)).length, ESCAPES.length, ESCAPES.map(s => { const n = medalOf(s, escapes.best(s)), next = s.times[n]; return item(s, s.name, lawful() ? MEDALS[n] : `${NEED} medalhas`, next ? `Escape do nível ${s.level} em até ${clock(next)}` : 'Todas as metas cumpridas', mode === 'city' && lawful() ? far(s) : '', !lawful()); }), false));
+    return item(spot(e), same ? typeOf(e).name : e.title ?? `${placeOf(e)}: ${TYPES[e.type].name.toLowerCase()}`, no || (e.boss ? crowns.has(e.id) ? diz('Coroa') : done[e.id] ? done.final ? diz('Revanche') : diz('Vencido') : diz('Aberto') : done[e.id] ? MEDALS[done[e.id]] : diz('Aberto')), how(e) + (e.laps > 1 ? diz`, ${e.laps} voltas` : ''), mode === 'city' && !no ? far(spot(e)) : cash(e.prize), !!no); }), g.events.includes(now))),
+    box(diz('Radares de velocidade'), RADARS.filter(r => levelOf(r, radars.best(r))).length, RADARS.length, RADARS.map(r => item(r, r.name, MEDALS[levelOf(r, radars.best(r))], nextMark(r) ? diz`Passe a ${nextMark(r)} km/h ou mais` : diz('Todas as metas cumpridas'), mode === 'city' ? far(r) : '', false)), false),
+    box(diz('Fugas da polícia'), ESCAPES.filter(s => escapes.best(s)).length, ESCAPES.length, ESCAPES.map(s => { const n = medalOf(s, escapes.best(s)), next = s.times[n]; return item(s, s.name, lawful() ? MEDALS[n] : diz`${NEED} medalhas`, next ? diz`Escape do nível ${s.level} em até ${clock(next)}` : diz('Todas as metas cumpridas'), mode === 'city' && lawful() ? far(s) : '', !lawful()); }), false));
 }
 // Fim da carreira: o carro passeia sozinho pelos nove circuitos, ao amanhecer, com o que cada chefe disse ao perder. Depois vem o resumo
 let parade = null; // { v } = o carro anda sozinho pela linha ideal, sem trânsito
@@ -811,9 +833,9 @@ function ending() {
   fade(async () => {
     await toCity(); live = [car]; for (const a of actors.slice(1)) a.root.visible = false; flagged = false;
     for (let i = 0; i < 80; i++) forecast.step(0.1, 'limpo', 'Centro', 'manha');
-    const hours = tally.time >= 3600 ? `${Math.round(tally.time / 3600)} h ao volante` : tally.time >= 120 ? `${Math.round(tally.time / 60)} min ao volante` : 'uma cidade inteira';
+    const hours = tally.time >= 3600 ? diz`${Math.round(tally.time / 3600)} h ao volante` : tally.time >= 120 ? diz`${Math.round(tally.time / 60)} min ao volante` : diz('uma cidade inteira');
     cine.start([...TOUR.map(([id, f], i) => ({ who: car, move: ['tour', 'wake', 'crane'][i % 3], secs: 2.4, side: i % 2 ? 1 : -1, tag: venue(id).name, name: BOSSES[id].name, color: LOOKS[BOSSES[id].name].color, text: `“${BOSSES[id].win}”`, begin: () => cruise(id, f) })),
-      { who: car, move: 'finale', secs: 5, side: 1, tag: 'NoLine', name: 'A cidade é sua', color: '#ffc53d', text: `Nove chefes, a Última Volta e ${hours}`, sub: CARS.find(c => c.id === car.id).name, begin() { cruise('c122', 0.94); rockets = 14; rocketIn = 0.5; audio?.win(); } }],
+      { who: car, move: 'finale', secs: 5, side: 1, tag: 'NoLine', name: diz('A cidade é sua'), color: '#ffc53d', text: diz`Nove chefes, a Última Volta e ${hours}`, sub: CARS.find(c => c.id === car.id).name, begin() { cruise('c122', 0.94); rockets = 14; rocketIn = 0.5; audio?.win(); } }],
     { calm: !config.motion, then() { if (parade) fade(async () => { await toCity(); endPanel(); }); } });
   });
 }
@@ -821,27 +843,28 @@ const endPanel = () => { paused = true; keys.clear(); menu.showModal(); panel('e
 // Resumo da carreira e o que ainda dá para conquistar
 function fillEnd() {
   const mineAll = CARS.filter(c => !NPC.includes(c.id)), owned = mineAll.filter(c => shop.hasCar(c.id)).length, golds = EVENTS.filter(e => done[e.id] === 3).length, marks = RADARS.filter(r => levelOf(r, radars.best(r)) === 3).length, all = crowns.size === CROWNS.length;
-  const fav = Object.entries(tally.by).sort((a, b) => b[1] - a[1])[0], km = m => `${(m / 1000).toLocaleString('pt-BR', { maximumFractionDigits: m < 1e5 ? 1 : 0 })} km`, h = Math.floor(tally.time / 3600), m = Math.round(tally.time % 3600 / 60);
-  $('etitle').textContent = all ? 'Lenda da cidade' : 'A cidade é sua';
-  $('ewhy').textContent = all ? 'Você venceu todos os chefes duas vezes. A pintura Ouro da Lenda está na garagem.' : `Os nove chefes voltaram mais fortes e querem revanche. Cada vitória vale uma coroa e ${cash(8000)} ou mais; com as dez, você ganha a pintura Ouro da Lenda.`;
-  $('estats').replaceChildren(...[['Ao volante', tally.time >= 60 && `${h ? `${h} h ` : ''}${m} min`], ['Distância', tally.meters >= 1000 && km(tally.meters)], ['Provas', tally.races && `${tally.races}, com ${tally.wins} ${tally.wins === 1 ? 'vitória' : 'vitórias'}`], ['Desafios na rua', tally.duels && `${tally.duels} ${tally.duels === 1 ? 'vencido' : 'vencidos'}`], ['Fugas da polícia', tally.escapes], ['Velocidade máxima', tally.top > 1 && `${Math.round(tally.top * 3.6)} km/h`], ['Carro mais usado', fav && `${CARS.find(c => c.id === fav[0]).name}, ${km(fav[1])}`], ['Dinheiro', cash(shop.money)]].filter(q => q[1]).map(q => row('td', q)));
-  $('esince').textContent = tally.since ? `Tempo, distância e provas contam desde ${tally.since}.` : '';
-  $('eleft').replaceChildren(...[['Coroas', crowns.size, CROWNS.length], ['Eventos com ouro', golds, EVENTS.length], ['Radares com ouro', marks, RADARS.length], ['Carros na garagem', owned, mineAll.length]].map(([n, a, b]) => { const li = make('li', '', { className: a === b ? 'ok' : '' }); li.append(make('small', n), make('b', `${a} de ${b}`), meter(a / b)); return li; }));
-  const next = CROWNS.find(e => !crowns.has(e.id)), s = next && spots.find(q => q.event === next); $('ecrown').hidden = !s; if (s) { $('ecrown').firstChild.textContent = `Revanche com ${next.id === 'final' ? 'os três últimos' : BOSSES[next.boss].name}`; $('ecrown').lastChild.textContent = `Marca ${next.id === 'final' ? 'a Última Volta' : placeOf(next)} no mapa`; $('ecrown').onclick = () => pick(s); }
+  const fav = Object.entries(tally.by).sort((a, b) => b[1] - a[1])[0], km = m => `${(m / 1000).toLocaleString(LOCALE, { maximumFractionDigits: m < 1e5 ? 1 : 0 })} km`, h = Math.floor(tally.time / 3600), m = Math.round(tally.time % 3600 / 60);
+  $('etitle').textContent = all ? diz('Lenda da cidade') : diz('A cidade é sua');
+  $('ewhy').textContent = all ? diz('Você venceu todos os chefes duas vezes. A pintura Ouro da Lenda está na garagem.') : diz`Os nove chefes voltaram mais fortes e querem revanche. Cada vitória vale uma coroa e ${cash(8000)} ou mais; com as dez, você ganha a pintura Ouro da Lenda.`;
+  $('estats').replaceChildren(...[[diz('Ao volante'), tally.time >= 60 && `${h ? `${h} h ` : ''}${m} min`], [diz('Distância'), tally.meters >= 1000 && km(tally.meters)], [diz('Provas'), tally.races && diz`${tally.races}, com ${tally.wins} ${tally.wins === 1 ? diz('vitória') : diz('vitórias')}`], [diz('Desafios na rua'), tally.duels && `${tally.duels} ${tally.duels === 1 ? diz('vencido') : diz('vencidos')}`], [diz('Fugas da polícia'), tally.escapes], [diz('Velocidade máxima'), tally.top > 1 && `${Math.round(tally.top * 3.6)} km/h`], [diz('Carro mais usado'), fav && `${CARS.find(c => c.id === fav[0]).name}, ${km(fav[1])}`], [diz('Dinheiro'), cash(shop.money)]].filter(q => q[1]).map(q => row('td', q)));
+  $('esince').textContent = tally.since ? diz`Tempo, distância e provas contam desde ${tally.since}.` : '';
+  $('eleft').replaceChildren(...[[diz('Coroas'), crowns.size, CROWNS.length], [diz('Eventos com ouro'), golds, EVENTS.length], [diz('Radares com ouro'), marks, RADARS.length], [diz('Carros na garagem'), owned, mineAll.length]].map(([n, a, b]) => { const li = make('li', '', { className: a === b ? 'ok' : '' }); li.append(make('small', n), make('b', diz`${a} de ${b}`), meter(a / b)); return li; }));
+  const next = CROWNS.find(e => !crowns.has(e.id)), s = next && spots.find(q => q.event === next); $('ecrown').hidden = !s; if (s) { $('ecrown').firstChild.textContent = diz`Revanche com ${next.id === 'final' ? diz('os três últimos') : BOSSES[next.boss].name}`; $('ecrown').lastChild.textContent = diz`Marca ${next.id === 'final' ? diz('a Última Volta') : placeOf(next)} no mapa`; $('ecrown').onclick = () => pick(s); }
 }
 // Perfis: três progressos separados. Trocar ou apagar o que está em uso recarrega o jogo, que lê tudo ao abrir. asking = perfil à espera da confirmação
-function saves(asking = 0, focus = slot) {
+function saves(asking = 0, focus = slot, failed = false) {
   $('slots').replaceChildren(...SLOTS.map(n => {
     const s = summary(slotBox(localStorage, n)), now = n === slot, card = make('article', '', { className: now ? 'slot now' : 'slot' }), row = make('div', '', { className: 'row' }), h = Math.floor(s.time / 3600), min = Math.floor(s.time / 60) % 60;
     const act = (text, click, key) => { const b = make('button', text); b.type = 'button'; b.addEventListener('click', click); if (key) b.dataset.key = key; row.append(b); return b; };
-    card.append(make('small', now ? 'Em uso' : s.used ? 'Guardado' : 'Vazio'), make('h3', `Perfil ${n}`));
-    if (s.used || now) { const list = make('dl', ''); for (const [k, v] of [['Estrelas', `${s.stars} de ${total}`], ['Dinheiro', cash(now ? shop.money : s.money)], ['Carros', s.cars], ['Último carro', CARS.find(c => c.id === s.car)?.name ?? CARS[0].name], ['Ao volante', `${h ? `${h} h ` : ''}${min} min`]]) list.append(make('dt', k), make('dd', v)); card.append(list); }
-    else card.append(make('p', `Começa do zero, com ${cash(START)} e o ${CARS[0].name}.`));
+    card.append(make('small', now ? diz('Em uso') : s.used ? diz('Guardado') : diz('Vazio')), make('h3', diz`Perfil ${n}`));
+    if (s.used || now) { const list = make('dl', ''); for (const [k, v] of [[diz('Estrelas'), diz`${s.stars} de ${total}`], [diz('Dinheiro'), cash(now ? shop.money : s.money)], [diz('Carros'), s.cars], [diz('Último carro'), CARS.find(c => c.id === s.car)?.name ?? CARS[0].name], [diz('Ao volante'), `${h ? `${h} h ` : ''}${min} min`], ...(s.saved ? [[diz('Último salvamento'), savedAt(s.saved)]] : [])]) list.append(make('dt', k), make('dd', v)); card.append(list); }
+    else card.append(make('p', diz`Começa do zero, com ${cash(START)} e o ${CARS[0].name}.`));
+    if (failed && now) card.append(make('p', diz('Não consegui salvar: o navegador recusou'), { className: 'ask' }));
     if (asking === n) {
-      card.append(make('p', `Apagar todo o progresso do Perfil ${n}? Não dá para desfazer.`, { className: 'ask' }));
-      act('Cancelar', () => saves(0, n), 'focus'); act('Apagar de vez', () => { slotBox(localStorage, n).wipe(); if (now) location.reload(); else saves(0, n); }).className = 'danger';
+      card.append(make('p', diz`Apagar todo o progresso do Perfil ${n}? Não dá para desfazer.`, { className: 'ask' }));
+      act(diz('Cancelar'), () => saves(0, n), 'focus'); act(diz('Apagar de vez'), () => { slotBox(localStorage, n).wipe(); if (now) location.reload(); else saves(0, n); }).className = 'danger';
     } else {
-      act(now ? 'Jogar' : s.used ? 'Usar este' : 'Começar aqui', () => { if (now) return resume(); localStorage.setItem(ACTIVE, n); location.reload(); }, 'focus'); if (s.used || now) act('Apagar', () => saves(n, n));
+      act(now ? diz('Jogar') : s.used ? diz('Usar este') : diz('Começar aqui'), () => { if (now) return resume(); localStorage.setItem(ACTIVE, n); location.reload(); }, 'focus'); if (now) act(diz('Salvar agora'), () => saves(0, slot, !saveGame(''))); if (s.used || now) act(diz('Apagar'), () => saves(n, n));
     }
     card.append(row); return card;
   }));
@@ -856,10 +879,10 @@ function showTitle() { paused = true; document.body.classList.add('title'); menu
 function resume() { paused = direct = false; aim = null; document.body.classList.remove('title'); menu.close(); document.activeElement?.blur(); }
 menu.addEventListener('close', () => { if (!menu.open) resume(); });
 $('play').addEventListener('click', resume); $('tomenu').addEventListener('click', openTitle);
-$('resume').addEventListener('click', resume); $('eplay').addEventListener('click', resume); $('quit').addEventListener('click', () => { resume(); if (mode === 'city') fade(() => { openGarage(); showTitle(); }); else exitRace(); });
+$('resume').addEventListener('click', resume); $('eplay').addEventListener('click', resume); $('quit').addEventListener('click', () => { if (mode === 'city') return unsaved() || hunt || duel ? panel('leave') : goHome(); resume(); exitRace(); });
 for (const p of menu.querySelectorAll('.page')) { // de uma página para a outra sem voltar ao menu
-  const tabs = make('nav', '', { className: 'tabs' }); tabs.setAttribute('aria-label', 'Páginas do menu');
-  for (const [id, name, k] of [['tasks', 'Missões', 'J'], ['map', 'Mapa', 'M'], ['config', 'Configurações']]) {  const b = make('button', `${name} `); b.dataset.open = id; if (k) { const q = make('kbd', k); q.dataset.pad = ''; b.append(q); } if (id === p.dataset.panel) b.setAttribute('aria-current', 'page'); tabs.append(b); }
+  const tabs = make('nav', '', { className: 'tabs' }); tabs.setAttribute('aria-label', diz('Páginas do menu'));
+  for (const [id, name, k] of [['tasks', diz('Missões'), 'J'], ['map', diz('Mapa'), 'M'], ['config', diz('Configurações')]]) {  const b = make('button', `${name} `); b.dataset.open = id; if (k) { const q = make('kbd', k); q.dataset.pad = ''; b.append(q); } if (id === p.dataset.panel) b.setAttribute('aria-current', 'page'); tabs.append(b); }
   for (const [side, b] of [['prepend', 'LB'], ['append', 'RB']]) { const q = make('kbd', ''); q.dataset.pad = b; tabs[side](q); }
   p.firstChild.append(tabs);
 }
@@ -868,9 +891,9 @@ menu.addEventListener('focusin', e => { if (e.target.tagName === 'BUTTON') audio
 $('totasks').addEventListener('click', garageTasks);
 for (const b of menu.querySelectorAll('[data-open]')) b.addEventListener('click', () => panel(b.dataset.open));
 function pauseKey(e) {
-  const home = panels.find(p => p.dataset.panel === root()), end = panels.find(p => p.dataset.panel === 'end'), main = !home.hidden || !end.hidden, dir = { ArrowDown: 1, ArrowUp: -1 }[e.code];
-  if (e.code === 'Escape') { e.preventDefault(); if (!e.repeat) main ? resume() : panel('main'); }
-  else if (main && dir) { e.preventDefault(); const list = [...(end.hidden ? home : end).querySelectorAll('button:not([hidden])')]; list[(list.indexOf(document.activeElement) + dir + list.length) % list.length].focus(); }
+  const open = panels.find(p => !p.hidden), end = panels.find(p => p.dataset.panel === 'end'), main = open.classList.contains('root'), dir = { ArrowDown: 1, ArrowUp: -1 }[e.code];
+  if (e.code === 'Escape') { e.preventDefault(); if (!e.repeat) main && open.dataset.panel !== 'leave' ? resume() : panel('main'); }
+  else if (main && dir) { e.preventDefault(); const list = [...open.querySelectorAll('button:not([hidden])')]; list[(list.indexOf(document.activeElement) + dir + list.length) % list.length].focus(); }
   else if (e.code === 'KeyJ' && !e.repeat && end.hidden) onTasks() ? resume() : panel('tasks');
   else if (e.code === 'KeyM' && !e.repeat && mode !== 'garage' && end.hidden) onScreen() ? resume() : panel('map');
   else if (onScreen()) {
@@ -909,7 +932,7 @@ function bigMap() {
   g.setLineDash([Math.max(3, 14 * k), Math.max(3, 12 * k)]); g.lineCap = 'butt'; for (const t of TUNNELS) road(Array.from({ length: t.n + 1 }, (_, i) => t.track.pts[(t.from + i) % t.track.N]), Math.max(3, 17 * k), '#0b0d16'); g.setLineDash([]); g.lineCap = 'round'; // túneis tracejados
   if (race) road(stretch(event), Math.max(4.5, 9 * k), '#ffc53d'); else { findWay(true); if (way) for (const [wide, color] of [[Math.max(8, 9 * k + 5), '#05060c'], [Math.max(4.5, 9 * k), ROUTE]]) road(way.pts, wide, color); }
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `italic bold ${clamp(h / 42, 12, 19)}px Bahnschrift, Arial`; g.lineWidth = 5; g.strokeStyle = '#05060c';
-  for (const [name, x, z] of PLACES) { const p = onMap(x, z); g.strokeText(name, ...p); g.fillStyle = '#fff'; g.fillText(name, ...p); }
+  for (const [place, x, z] of PLACES) { const p = onMap(x, z), name = diz(place); g.strokeText(name, ...p); g.fillStyle = '#fff'; g.fillText(name, ...p); }
   const dot = (p, r, color, rim) => { g.beginPath(); g.arc(...onMap(...p), r, 0, 7); g.fillStyle = color; g.fill(); g.lineWidth = rim ? 3 : 2; g.strokeStyle = rim ?? '#05060c'; g.stroke(); };
   if (!race) for (const s of [...spots.filter(s => s !== goal), goal]) if (s.goals) continue; else if (s.mark) pin(g, ...onMap(...s.at)); else if (s.home) { g.lineWidth = 4; g.strokeStyle = s === goal ? '#fff' : '#05060c'; house(g, ...onMap(...s.at), 1.1); } else dot(s.at, s === goal ? 9 : 6.5, s.open ? s.color : '#59607a', s === goal ? '#fff' : s === seen ? '#ffc53d' : null);
   if (!race) for (const r of RADARS) { diamond(g, ...onMap(...r.at), r === goal ? 12 : 9); g.fillStyle = r.color; g.fill(); g.lineWidth = r === goal || r === seen ? 3 : 2; g.strokeStyle = r === goal ? '#fff' : r === seen ? '#ffc53d' : '#05060c'; g.stroke(); }
@@ -917,8 +940,8 @@ function bigMap() {
   if (!race && foe) chevron(g, ...onMap(foe.w.x, foe.w.z), foe.w.h, 1.1, LOOKS[foe.name].color);
   g.save(); g.translate(...onMap(world.x, world.z)); g.rotate(-world.h); g.beginPath(); for (const p of [[0, -13], [9, 10], [0, 5], [-9, 10]]) g.lineTo(...p); g.closePath(); g.fillStyle = '#fff'; g.lineWidth = 4; g.strokeStyle = '#05060c'; g.stroke(); g.fill(); g.restore();
   if (padOn) { const [x, y] = aim ??= [w / 2, h / 2]; for (const [wide, color] of [[6, '#05060c'], [2.5, '#fff']]) { g.lineWidth = wide; g.strokeStyle = color; g.beginPath(); g.arc(x, y, 13, 0, 7); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(x + a * 8, y + b * 8); g.lineTo(x + a * 21, y + b * 21); } g.stroke(); } }
-  const text = race ? [$('pwhere').textContent, 'O circuito está em amarelo.'] : describe(seen); $('mname').textContent = text[0]; const up = race ? '' : climb(seen); $('minfo').textContent = (up ? text[1].replace(/\.?$/, '.') : text[1]) + up;
-  $('mgoal').textContent = race ? '' : seen === goal ? `Seu destino, a ${far(goal)}` : `A ${far(seen)}. Só dá para marcar evento aberto`; $('zoomout').disabled = eye.zoom <= 1; $('zoomin').disabled = eye.zoom >= 18; $('mkey').hidden = $('mkey').nextElementSibling.hidden = !!race;
+  const text = race ? [$('pwhere').textContent, diz('O circuito está em amarelo.')] : describe(seen); $('mname').textContent = text[0]; const up = race ? '' : climb(seen); $('minfo').textContent = (up ? text[1].replace(/\.?$/, '.') : text[1]) + up;
+  $('mgoal').textContent = race ? '' : seen === goal ? diz`Seu destino, a ${far(goal)}` : diz`A ${far(seen)}. Só dá para marcar evento aberto`; $('zoomout').disabled = eye.zoom <= 1; $('zoomin').disabled = eye.zoom >= 18; $('mkey').hidden = $('mkey').nextElementSibling.hidden = !!race;
 }
 const pin = (g, x, y) => { g.beginPath(); g.arc(x, y - 17, 9, Math.PI * 0.85, Math.PI * 0.15); g.lineTo(x, y); g.closePath(); g.lineWidth = 3; g.strokeStyle = '#05060c'; g.stroke(); g.fillStyle = FLAG; g.fill(); g.beginPath(); g.arc(x, y - 17, 3.2, 0, 7); g.fillStyle = '#05060c'; g.fill(); };
 $('zoomin').addEventListener('click', () => zoomMap(1.6)); $('zoomout').addEventListener('click', () => zoomMap(1 / 1.6));
@@ -944,8 +967,16 @@ function applyConfig() {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5) * config.quality); resize(); town.detail?.(config.quality); polish(); audio?.volume(config.sound); syncMusic();
   for (const id of ['sound', 'music']) { const i = $('c' + id), v = `${Math.round(config[id] * 100)}%`; i.value = config[id]; i.style.setProperty('--v', v); i.nextElementSibling.textContent = v; } $('cguide').checked = config.guide; $('crumble').checked = config.rumble; $('cghost').checked = config.ghost; $('cmotion').checked = config.motion; $('cblur').checked = config.blur; $('cweather').value = config.weather; $('chour').value = config.hour; for (const b of $('cquality').children) b.setAttribute('aria-pressed', b.value ? !config.auto && +b.value === config.quality : config.auto);
   if (mode === 'city' && traffic.length > crowd()) { traffic.length = crowd(); for (const a of actors.slice(4 + traffic.length)) a.root.visible = false; cast(); } // baixou no meio da rua: o trânsito já diminui
-  $('cauto').textContent = config.auto ? `Automática (${{ 1: 'alta', 0.75: 'média', 0.5: 'baixa' }[config.quality] ?? 'mínima'})` : 'Automática';
+  $('cauto').textContent = config.auto ? diz`Automática (${{ 1: diz('alta'), 0.75: diz('média'), 0.5: diz('baixa') }[config.quality] ?? diz('mínima')})` : diz('Automática');
 }
+// Idioma: vale para todos os perfis. O jogo reabre no idioma novo; só na garagem, onde tudo já está salvo. Sem onde guardar, vai no endereço
+function setLang(to) {
+  if (to === lang || mode !== 'garage') return; const q = new URLSearchParams(location.search), was = q.toString(); q.delete('lang');
+  if (demo || !store.set('ucg-config', { ...config, lang: to })) q.set('lang', to); if (q.toString() === was) location.reload(); else location.search = q;
+}
+for (const b of $('langs').children) { b.setAttribute('aria-pressed', b.value === lang); b.addEventListener('click', () => setLang(b.value)); }
+$('clang').value = lang; $('clang').addEventListener('change', e => setLang(e.target.value));
+if (!demo && store.get('ucg-config')?.lang !== lang) store.set('ucg-config', { ...config, lang }); // a escolha do navegador fica guardada
 const saveConfig = change => { Object.assign(config, change); applyConfig(); if (!demo) store.set('ucg-config', config); };
 $('csound').addEventListener('input', e => saveConfig({ sound: +e.target.value })); $('csound').addEventListener('change', () => audio?.beep()); // um toque para ouvir o volume novo
 $('chour').addEventListener('change', e => saveConfig({ hour: e.target.value })); $('cweather').addEventListener('change', e => saveConfig({ weather: e.target.value })); $('cmusic').addEventListener('input', e => saveConfig({ music: +e.target.value })); $('cguide').addEventListener('change', e => saveConfig({ guide: e.target.checked })); $('cghost').addEventListener('change', e => saveConfig({ ghost: e.target.checked })); $('cmotion').addEventListener('change', e => saveConfig({ motion: e.target.checked })); $('cblur').addEventListener('change', e => saveConfig({ blur: e.target.checked })); $('crumble').addEventListener('change', e => saveConfig({ rumble: e.target.checked }));
@@ -959,24 +990,24 @@ function keepPace(dt) {
 // Cópia de segurança do progresso: um arquivo para guardar ou levar para outro computador
 let copy = null; const tell = (text, swap = false) => { $('ctext').textContent = text; $('cswap').hidden = !swap; };
 $('csave').addEventListener('click', () => {
-  if (demo) return tell('Na demonstração nada fica salvo, então não há o que copiar.');
-  navigator.storage?.persist?.().catch(() => {}); // pede para o navegador não apagar o progresso quando faltar espaço
+  if (demo) return tell(diz('Na demonstração nada fica salvo, então não há o que copiar.'));
+  if (unsaved()) saveGame(''); navigator.storage?.persist?.().catch(() => {}); // pede para o navegador não apagar o progresso quando faltar espaço
   const a = document.createElement('a'), url = URL.createObjectURL(new Blob([pack(local)], { type: 'application/json' })); a.href = url; a.download = `noline-perfil-${slot}-${new Date().toLocaleDateString('sv')}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 10000);
-  tell(`Cópia feita: ${a.download}, na pasta de downloads. Guarde em outro lugar também, como um pendrive ou a nuvem.`);
+  tell(diz`Cópia feita: ${a.download}, na pasta de downloads. Guarde em outro lugar também, como um pendrive ou a nuvem.`);
 });
-$('copen').addEventListener('click', () => demo ? tell('Na demonstração nada fica salvo. Abra o jogo normal para usar uma cópia.') : $('cfile').click());
+$('copen').addEventListener('click', () => demo ? tell(diz('Na demonstração nada fica salvo. Abra o jogo normal para usar uma cópia.')) : $('cfile').click());
 $('cfile').addEventListener('change', async e => {
   const file = e.target.files[0]; e.target.value = ''; if (!file) return; copy = file.size < 2e7 ? unpack(await file.text().catch(() => '')) : null;
-  if (copy) { tell(`Cópia de ${copy.day.toLocaleDateString('pt-BR')}: R$ ${copy.money.toLocaleString('pt-BR')}, ${copy.cars} ${copy.cars === 1 ? 'carro' : 'carros'} e ${copy.stars} estrelas. Ela substitui todo o progresso do Perfil ${slot}, sem volta. Para não perder o de agora, salve uma cópia dele antes.`, true); $('cswap').focus(); }
-  else tell('Esse arquivo não é uma cópia deste jogo, ou está estragado. Nada mudou.');
+  if (copy) { tell(diz`Cópia de ${copy.day.toLocaleDateString(LOCALE)}: ${cash(copy.money)}, ${copy.cars} ${copy.cars === 1 ? diz('carro') : diz('carros')} e ${copy.stars} estrelas. Ela substitui todo o progresso do Perfil ${slot}, sem volta. Para não perder o de agora, salve uma cópia dele antes.`, true); $('cswap').focus(); }
+  else tell(diz('Esse arquivo não é uma cópia deste jogo, ou está estragado. Nada mudou.'));
 });
-$('cswap').addEventListener('click', () => { if (restore(local, copy.data)) location.reload(); else tell('Não coube no navegador. Seu progresso continua como estava.'); });
+$('cswap').addEventListener('click', () => { if (restore(local, copy.data)) location.reload(); else tell(diz('Não coube no navegador. Seu progresso continua como estava.')); });
 // Em tela cheia o navegador guarda o Esc para si; o teclado travado devolve a tecla ao menu (Chrome e Edge)
 $('cfull').addEventListener('change', e => { (e.target.checked ? document.documentElement.requestFullscreen().then(() => navigator.keyboard?.lock?.(['Escape'])) : document.exitFullscreen()).catch(err => { console.warn('tela cheia', err); e.target.checked = !!document.fullscreenElement; }); });
 document.addEventListener('fullscreenchange', () => { $('cfull').checked = !!document.fullscreenElement; if (paused) { menu.close(); menu.showModal(); $('cfull').focus(); } }); // reabre para o menu ficar por cima da tela cheia
-{ const keysList = document.querySelector('#foot dl').cloneNode(true); keysList.lastElementChild.remove(); keysList.lastElementChild.remove(); for (const dd of [...keysList.querySelectorAll('dd')]) if (/^(na garagem, (?!comprar)|girar)/.test(dd.textContent)) { dd.previousElementSibling.remove(); dd.remove(); }
-  for (const dt of [...keysList.querySelectorAll('dt')]) { const d = make('div', ''), dd = dt.nextElementSibling; dt.before(d); d.append(dt, dd); dt.replaceChildren(...dt.textContent.split(' ').flatMap(w => [/^(ou|e|setas|Arrastar)$/.test(w) ? w : make('kbd', w), ' '])); }
-  $('ckeys').append(keysList); for (const dt of document.querySelectorAll('#cpad dt')) dt.replaceChildren(...dt.textContent.split(' ').flatMap(w => [w === 'ou' ? w : make('kbd', w.replace('_', ' ')), ' '])); }
+{ const keysList = document.querySelector('#foot dl').cloneNode(true); keysList.lastElementChild.remove(); keysList.lastElementChild.remove(); for (const dd of [...keysList.querySelectorAll('dd')]) if (dd.dataset.only === 'garage') { dd.previousElementSibling.remove(); dd.remove(); }
+  for (const dt of [...keysList.querySelectorAll('dt')]) { const d = make('div', ''), dd = dt.nextElementSibling; dt.before(d); d.append(dt, dd); dt.replaceChildren(...dt.textContent.split(' ').flatMap(w => [/^[a-zà-ÿ]/.test(w) ? w : make('kbd', w), ' '])); }
+  $('ckeys').append(keysList); for (const dt of document.querySelectorAll('#cpad dt')) dt.replaceChildren(...dt.textContent.split(' ').flatMap(w => [/^[a-zà-ÿ]/.test(w) ? w : make('kbd', w.replace('_', ' ')), ' '])); }
 applyConfig();
 
 // ---------- Laço principal ----------
@@ -1084,7 +1115,7 @@ function frame(ms) {
 }
 if (demo) window.jogo = { get skylight() { return skylight; }, get airborne() { return airborne; }, renderer, cine, ending, crowns, tally, get yards() { return town.yards; }, get people() { return town.people; }, camera, scene, forecast, get weather() { return weather; }, composer, corners, shafts, blur, grade, street, wear, actors, effects, shop, radars, RADARS, radarShot, world, spots, done, comeOut, flashLights, pursue, escapes, get hunt() { return hunt; }, get force() { return force; }, get foe() { return foe; }, get duel() { return duel; }, get crew() { return crew; }, toRace: e => fade(() => toRace(e)), accept, config, get paused() { return paused; }, get goal() { return goal; }, get best() { return best; }, get ghost() { return { on: ghost.visible, at: ghostSpot, opacity: ghostMat.opacity }; }, get race() { return race; }, get traffic() { return traffic; }, get mode() { return mode; } };
 if (demo) window.skip = s => { const every = Math.round(1 / 60 / DT); for (let i = 1; i <= s / DT; i++) { tick(); if (i % every === 0) { live.forEach(a => pose(a, 1, 1 / 60)); effects.update(1 / 60, live, race ? live : [car]); } } snap(); return !race ? { x: world.x, z: world.z } : { clock: race.clock, order: ranking(race).map(c => `${c.name} ${(c.dist / race.N).toFixed(2)} ${c.time?.toFixed(1) ?? ''}`) }; };
-const garage = createGarage({ renderer, camera, additive, buffer: composer.renderTarget1, onShown: () => begin(), onSelect, onSetup, shop, onBuy: () => audio?.pay(), onFit: () => audio?.fit(), onCity: async c => { await leaveGarage(c); await toCity(); }, onRace: async c => { await leaveGarage(c); await toRace(QUICK); }, onTest: async c => { await leaveGarage(c); await toRace(TEST); } }); view.scene = garage.scene;
-requestAnimationFrame(frame);
+const garage = createGarage({ renderer, camera, additive, buffer: composer.renderTarget1, onShown: () => begin(), onSelect, onSetup, shop, onBuy: () => { audio?.pay(); saveGame(''); }, onFit: () => audio?.fit(), onCity: async c => { await leaveGarage(c); await toCity(); }, onRace: async c => { await leaveGarage(c); await toRace(QUICK); }, onTest: async c => { await leaveGarage(c); await toRace(TEST); } }); view.scene = garage.scene;
+requestAnimationFrame(frame); document.body.classList.remove('boot');
 if (!demo) openTitle();
 const prep = getReady();

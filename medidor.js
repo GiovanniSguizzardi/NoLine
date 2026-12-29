@@ -1,4 +1,5 @@
 // Conta-giros da arrancada: ponteiro, faixas de troca e de largada, luzes de troca, motor quente e posição na reta
+import { diz } from './idioma.js';
 import { CUT, LAUNCH } from './arrancada.js';
 const A0 = Math.PI * 0.8, SPAN = Math.PI * 1.4, MAX = 1.06, ang = r => A0 + SPAN * Math.min(MAX, Math.max(0, r)) / MAX;
 export function createGauge(canvas) {
@@ -23,8 +24,8 @@ export function createGauge(canvas) {
     // luzes de troca: enchem até a faixa verde e ficam vermelhas no corte
     const from = waiting ? 0.1 : lo2 - 0.22, n = Math.max(0, Math.min(5, Math.floor((c.rev - from) / (lo - from) * 5 + 0.001)));
     for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(X - 64 + 32 * k, 48, 9, 0, 7); g.fillStyle = done || last && !waiting ? '#2a2e42' : over ? '#ff4d5e' : inside ? '#38e07f' : k < n ? '#ffc53d' : '#2a2e42'; g.fill(); }
-    if (inside) text(waiting ? 'SEGURE AQUI' : 'TROQUE!', X, Y - 62, 24, '#38e07f'); else if (over) text('TROQUE!', X, Y - 62, 24, '#ff4d5e');
+    if (inside) text(waiting ? diz('SEGURE AQUI') : diz('TROQUE!'), X, Y - 62, 24, '#38e07f'); else if (over) text(diz('TROQUE!'), X, Y - 62, 24, '#ff4d5e');
     const bar = (x, label, f, color) => { g.fillStyle = '#05060cc0'; g.fillRect(x, H - 34, 124, 30); g.fillStyle = '#2a2e42'; g.fillRect(x + 8, H - 12, 108, 5); g.fillStyle = color; g.fillRect(x + 8, H - 12, 108 * Math.max(0, Math.min(1, f)), 5); text(label, x + 62, H - 23, 14, '#fff'); };
-    bar(4, 'Motor quente', c.heat, c.heat > 0.6 ? '#ff4d5e' : '#ffc53d'); bar(W - 128, 'Nitro (Shift)', c.nitro / 0.45, '#35b8ff');
+    bar(4, diz('Motor quente'), c.heat, c.heat > 0.6 ? '#ff4d5e' : '#ffc53d'); bar(W - 128, diz('Nitro (Shift)'), c.nitro / 0.45, '#35b8ff');
   };
 }

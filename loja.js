@@ -1,4 +1,5 @@
 // Dinheiro da carreira: preços, prêmios e o que já foi comprado. Lógica pura, testada em loja.test.mjs
+import { LOCALE } from './idioma.js';
 import { EVENTS, stars } from './cidade.js';
 
 export const START = 2000; // dá para a primeira peça antes da primeira corrida
@@ -25,7 +26,7 @@ const GONE_PARTS = { wheels: { c63: WHEEL, fiat: WHEEL, impala: WHEEL, elantra: 
 const KINDS = ['wheels', 'drop', 'neon', 'engine', 'gearbox', 'diff', 'tires', 'weight', 'aero', 'nitro', 'brakes'];
 const priceOf = (kind, v) => kind === 'wheels' ? WHEEL : kind === 'neon' ? NEON : (PART_PRICES[kind] ?? GONE_PARTS[kind])?.[v];
 
-export const cash = n => `R$ ${n.toLocaleString('pt-BR')}`;
+export const cash = n => `R$ ${n.toLocaleString(LOCALE)}`;
 export const prize = (e, medal) => Math.round(e.prize * [0, 0.4, 0.65, 1][medal]);
 // Medalha melhor paga a diferença; repetir paga 40% do prêmio
 export const pay = (e, old, got) => Math.max(prize(e, got) - prize(e, old), Math.round(prize(e, got) * 0.4));
@@ -72,7 +73,7 @@ export function createShop(store, bases, done) {
     return null;
   }
   return {
-    get money() { return s.money; }, hasCar, missing, carPrice, opensAt, lacks,
+    get money() { return s.money; }, get entry() { return ['ucg-loja', s]; }, hasCar, missing, carPrice, opensAt, lacks,
     earn(n) { s.money += n; save(); },
     buyCar(id) { if (hasCar(id) || lacks(id) || !spend(carPrice(id))) return false; for (const c of [VERSIONS[id], id]) if (c && !hasCar(c)) s.cars.push(c); save(); return true; },
     buyPart(id, setup) { const m = missing(id, setup); if (!m || !hasCar(id) || !spend(m.price)) return false; (s.parts[partsOf(id)] ??= []).push(m.key); save(); return true; },

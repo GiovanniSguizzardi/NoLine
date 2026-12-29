@@ -1,5 +1,6 @@
 // Arrancada (sem gráficos): linha reta, marcha trocada na mão e rivais com a mesma física e as mesmas regras.
 // Módulo à parte de propósito: não usa nem altera a direção e o freio das corridas.
+import { diz } from './idioma.js';
 import { DT, TUNES, NPC, clamp, upgrade, carStats, createWorld } from './sim.js';
 import { trackOf } from './corrida.js';
 import { trackBy } from './cidade.js';
@@ -9,14 +10,14 @@ export const LANES = [1.7, -5.1, 5.1, -1.7], START = 3; // faixa de cada carro (
 export const CUT = 0.99, LAUNCH = [0.36, 0.5, 0.72, 0.84]; // corte de giro; na largada: [aceitável, boa, boa, aceitável]
 // Acerto das trocas: tempo sem força e empurrão. A de tempo perfeito quase não corta
 const SHIFT = { perfect: 0.06, good: 0.17, late: 0.27, early: 0.3 }, GRIP = { perfect: 1.06, good: 0.96, low: 0.74, spin: 0.66 };
-export const QUALITY = { perfect: 'Troca perfeita', good: 'Boa troca', late: 'Passou do giro', early: 'Cedo demais' };
-export const TAKEOFF = { perfect: 'Largada perfeita', good: 'Boa largada', low: 'Faltou giro', spin: 'Patinou' };
+export const QUALITY = { perfect: diz('Troca perfeita'), good: diz('Boa troca'), late: diz('Passou do giro'), early: diz('Cedo demais') };
+export const TAKEOFF = { perfect: diz('Largada perfeita'), good: diz('Boa largada'), low: diz('Faltou giro'), spin: diz('Patinou') };
 
 // p = chance de troca perfeita; late = quanto dos erros é por passar do giro; go = chance de largar perfeito
 const DRIVERS = [
-  { name: 'Navalha', level: 'Veterano', p: 0.72, slack: 0.85, late: 0.5, go: 0.7, bio: 'Quase não erra a marcha' },
-  { name: 'Neblina', level: 'Intermediário', p: 0.45, slack: 0.7, late: 0.1, go: 0.45, bio: 'Poupa o motor: troca cedo' },
-  { name: 'Faísca', level: 'Novato', p: 0.25, slack: 0.5, late: 0.9, go: 0.95, bio: 'Larga voando, depois passa do giro' },
+  { name: 'Navalha', level: diz('Veterano'), p: 0.72, slack: 0.85, late: 0.5, go: 0.7, bio: diz('Quase não erra a marcha') },
+  { name: 'Neblina', level: diz('Intermediário'), p: 0.45, slack: 0.7, late: 0.1, go: 0.45, bio: diz('Poupa o motor: troca cedo') },
+  { name: 'Faísca', level: diz('Novato'), p: 0.25, slack: 0.5, late: 0.9, go: 0.95, bio: diz('Larga voando, depois passa do giro') },
 ];
 const GROW = 0.026; // quanto os rivais encurtam o tempo a cada nível da carreira: na reta as peças rendem mais que na pista, uns 10%
 const pull = r => r >= 1 ? 0 : r > 0.92 ? 1 - 14 * (r - 0.92) ** 2 : Math.max(0.25, 1 - 1.5 * (0.92 - r) ** 2); // força conforme o giro: cheia perto do corte, fraca embaixo, nunca nenhuma
@@ -82,7 +83,7 @@ export function createDrag(strip, player, playerId, { mods, ease = 0, tier = 1, 
     const target = mine * (1 + ease - GROW * (tier - 1)), scale = remember([id, L, target].join(), () => { let lo = 0.5, hi = 2; for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; ideal(id, undefined, L, m) > target ? lo = m : hi = m; } return hi; });
     return Object.assign(createDriver(id, undefined, LANES[i]), DRIVERS[i], { p: DRIVERS[i].p + (1 - DRIVERS[i].p) * 0.1 * (tier - 1), scale, w: {} });
   });
-  cars.push(Object.assign(createDriver(playerId, mods, LANES[3]), { name: 'Você', player: true, w: player, nitro: 0.45 }));
+  cars.push(Object.assign(createDriver(playerId, mods, LANES[3]), { name: diz('Você'), player: true, w: player, nitro: 0.45 }));
   const h = Math.atan2(...strip.dir);
   for (const c of cars) { Object.assign(c.w, createWorld(trackOf(trackBy('c122'), c.id, c.player ? mods : undefined)), { h, nitro: c.nitro, boosting: false }); settle(strip, c); }
   return { drag: true, strip, cars, player: cars.at(-1), clock: -START, length: L, N: L, ds: 1, laps: 1, par: mine, best: null, notes: [], slips: [], shift: false, rnd };

@@ -1,20 +1,21 @@
 // Radares de velocidade da cidade: onde ficam, metas, recorde e prêmio. Lógica pura, testada em radares.test.mjs
+import { diz } from './idioma.js';
 import { trackBy } from './cidade.js';
 
 // track e f = circuito e fração da volta onde fica; goals = km/h de bronze, prata e ouro (medidos com o E34 de fábrica e com todas as peças)
 export const RADARS = [
-  { id: 'via-leste', name: 'Reta do Leste', track: 'via', f: 0.108, goals: [190, 235, 280] },
-  { id: 'via-serra', name: 'Curva da Serra', track: 'via', f: 0.175, goals: [175, 215, 245] },
-  { id: 'via-norte', name: 'Alto do Norte', track: 'via', f: 0.375, goals: [180, 225, 260] },
-  { id: 'via-oeste', name: 'Reta do Oeste', track: 'via', f: 0.592, goals: [190, 235, 275] },
-  { id: 'via-ponte', name: 'Ponte do Mar', track: 'via', f: 0.858, goals: [190, 230, 270] },
-  { id: 'orla-entrada', name: 'Entrada da Praia', track: 'orla', f: 0.808, goals: [150, 190, 225] },
-  { id: 'orla-mirante', name: 'Curva do Mirante', track: 'orla', f: 0.375, goals: [130, 165, 190] },
-  { id: 'orla-calcadao', name: 'Calçadão', track: 'orla', f: 0.692, goals: [145, 180, 205] },
-  { id: 'leste-lagoa', name: 'Descida do Leste', track: 'leste', f: 0.29, goals: [200, 245, 290] },
-  { id: 'leste-volta', name: 'Volta das Colinas', track: 'leste', f: 0.6, goals: [190, 235, 275] },
-  { id: 'oeste-mirante', name: 'Alto do Oeste', track: 'oeste', f: 0.43, goals: [200, 245, 290] },
-  { id: 'oeste-porto', name: 'Chegada do Porto', track: 'oeste', f: 0.83, goals: [200, 245, 290] },
+  { id: 'via-leste', name: diz('Reta do Leste'), track: 'via', f: 0.108, goals: [190, 235, 280] },
+  { id: 'via-serra', name: diz('Curva da Serra'), track: 'via', f: 0.175, goals: [175, 215, 245] },
+  { id: 'via-norte', name: diz('Alto do Norte'), track: 'via', f: 0.375, goals: [180, 225, 260] },
+  { id: 'via-oeste', name: diz('Reta do Oeste'), track: 'via', f: 0.592, goals: [190, 235, 275] },
+  { id: 'via-ponte', name: diz('Ponte do Mar'), track: 'via', f: 0.858, goals: [190, 230, 270] },
+  { id: 'orla-entrada', name: diz('Entrada da Praia'), track: 'orla', f: 0.808, goals: [150, 190, 225] },
+  { id: 'orla-mirante', name: diz('Curva do Mirante'), track: 'orla', f: 0.375, goals: [130, 165, 190] },
+  { id: 'orla-calcadao', name: diz('Calçadão'), track: 'orla', f: 0.692, goals: [145, 180, 205] },
+  { id: 'leste-lagoa', name: diz('Descida do Leste'), track: 'leste', f: 0.29, goals: [200, 245, 290] },
+  { id: 'leste-volta', name: diz('Volta das Colinas'), track: 'leste', f: 0.6, goals: [190, 235, 275] },
+  { id: 'oeste-mirante', name: diz('Alto do Oeste'), track: 'oeste', f: 0.43, goals: [200, 245, 290] },
+  { id: 'oeste-porto', name: diz('Chegada do Porto'), track: 'oeste', f: 0.83, goals: [200, 245, 290] },
 ].map(r => { const t = trackBy(r.track), i = Math.round(r.f * t.N) % t.N; return { ...r, at: t.pts[i], dir: t.tan[i], y: t.y?.[i] ?? 0, wall: t.wall, open: true, color: '#b98cff' }; });
 
 const PAY = [0, 500, 1200, 2500]; // total pago até cada medalha: só a diferença entra, e uma vez só

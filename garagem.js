@@ -1,4 +1,5 @@
 // Garagem: cenário, câmera, entrada e saída dos carros, menu de modificações e o que fica salvo.
+import { diz } from './idioma.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CARS as ALL, FINISHES, WHEELS, stock, loadCar } from './carros.js';
@@ -11,10 +12,10 @@ import { local } from './perfis.js';
 const CARS = ALL.filter(c => !NPC.includes(c.id)), LIST = CARS.filter(c => !VERSIONS[c.id]).sort((a, b) => CAR_PRICES[a.id] - CAR_PRICES[b.id]); // LIST = um por carro, sem as versões, do mais barato ao mais caro
 const rootOf = c => VERSIONS[c.id] ?? c.id, at = id => CARS.findIndex(c => c.id === id);
 
-const COLORS = [['Branco', '#f2f3f5'], ['Prata', '#9aa3ad'], ['Preto', '#0b0c10'], ['Vermelho', '#d4061a'], ['Laranja', '#ff5a00'], ['Amarelo', '#ffc400'],
-  ['Verde-limão', '#7be000'], ['Verde', '#00733a'], ['Ciano', '#00b4d8'], ['Azul', '#0a3cff'], ['Roxo', '#5b16c9'], ['Rosa', '#ff2e93']];
-const RIMS = [['Aro original', ''], ['Preto', '#0b0c10'], ['Branco', '#f2f3f5'], ['Dourado', '#c98f1a'], ['Bronze', '#7a4a22'], ['Vermelho', '#d4061a'], ['Azul', '#0a3cff'], ['Verde-limão', '#7be000'], ['Rosa', '#ff2e93']];
-const NEONS = [['Sem neon', ''], ['Roxo', '#7a2cff'], ['Azul', '#1450ff'], ['Ciano', '#00d5ff'], ['Verde', '#19ff5a'], ['Amarelo', '#ffc400'], ['Laranja', '#ff5a00'], ['Vermelho', '#ff1026'], ['Rosa', '#ff2e93'], ['Branco', '#dfe6ff']];
+const COLORS = [[diz('Branco'), '#f2f3f5'], [diz('Prata'), '#9aa3ad'], [diz('Preto'), '#0b0c10'], [diz('Vermelho'), '#d4061a'], [diz('Laranja'), '#ff5a00'], [diz('Amarelo'), '#ffc400'],
+  [diz('Verde-limão'), '#7be000'], [diz('Verde'), '#00733a'], [diz('Ciano'), '#00b4d8'], [diz('Azul'), '#0a3cff'], [diz('Roxo'), '#5b16c9'], [diz('Rosa'), '#ff2e93']];
+const RIMS = [[diz('Aro original'), ''], [diz('Preto'), '#0b0c10'], [diz('Branco'), '#f2f3f5'], [diz('Dourado'), '#c98f1a'], [diz('Bronze'), '#7a4a22'], [diz('Vermelho'), '#d4061a'], [diz('Azul'), '#0a3cff'], [diz('Verde-limão'), '#7be000'], [diz('Rosa'), '#ff2e93']];
+const NEONS = [[diz('Sem neon'), ''], [diz('Roxo'), '#7a2cff'], [diz('Azul'), '#1450ff'], [diz('Ciano'), '#00d5ff'], [diz('Verde'), '#19ff5a'], [diz('Amarelo'), '#ffc400'], [diz('Laranja'), '#ff5a00'], [diz('Vermelho'), '#ff1026'], [diz('Rosa'), '#ff2e93'], [diz('Branco'), '#dfe6ff']];
 
 // Câmera de cada aba: ângulo (0 = de frente), altura do olhar, distância e ponto observado
 const VIEWS = {
@@ -136,11 +137,11 @@ export function createGarage({ renderer, camera, additive, onSelect, onCity, onR
   }
   // Com o alvo da imagem ligado: desenhar direto na tela usa outra versão de cada material, e a preparada não serviria
   function compile(root, into) { const before = renderer.getRenderTarget(); renderer.setRenderTarget(buffer); const ready = renderer.compileAsync(root, camera, into); renderer.setRenderTarget(before); return ready; }
-  async function upload(maps) { for (const t of maps) if (!warmed.has(t)) { warmed.add(t); renderer.initTexture(t); await new Promise(r => setTimeout(r)); } }
+  async function upload(maps, tell) { let n = 0; for (const t of maps) if (tell?.(++n / maps.size), !warmed.has(t)) { warmed.add(t); renderer.initTexture(t); await new Promise(r => setTimeout(r)); } }
   const warmed = new WeakSet();
   async function select(i, dir = 1) {
     if (leaving) return;
-    index = i; const spec = CARS[index], id = ++token; last[rootOf(spec)] = i; busy = true; status('Carregando');
+    index = i; const spec = CARS[index], id = ++token; last[rootOf(spec)] = i; busy = true; status(diz('Carregando'));
     setup = kept = owned(spec); if (trial) { setup = trial; trial = null; } onSelect(spec); render();
     try {
       const car = await loadCar(spec, env), snap = setup, pair = await car.pair(snap);
@@ -151,12 +152,12 @@ export function createGarage({ renderer, camera, additive, onSelect, onCity, onR
       if (current) drive(current, dir * FAR); // sai pela frente, o novo entra por trás (ou o contrário)
       const first = !current;
       current = makeActor(pair, first ? -FAR * 0.6 : -dir * FAR); drive(current, 0);
-      busy = false; status('Sair para a cidade'); onShown(); if (setup !== shown) apply(); // mexeram enquanto carregava
+      busy = false; status(diz('Sair para a cidade')); onShown(); if (setup !== shown) apply(); // mexeram enquanto carregava
       store.set('ucg-car', spec.id);
       for (const n of place() ? [1, -1] : [1]) loadCar(CARS[home(place() + n)], env).then(c => c.pair(owned(c.spec))).then(warm).catch(() => {}); // vizinhos prontos para a próxima troca; no primeiro da fila, o de trás seria o último, que é o mais pesado
     } catch (err) {
       console.error(err);
-      if (id === token) { status('Sair para a cidade'); $('carname').textContent = 'Não consegui carregar este carro'; }
+      if (id === token) { status(diz('Sair para a cidade')); $('carname').textContent = diz('Não consegui carregar este carro'); }
     }
   }
   const status = text => { $('go').textContent = text; till(); };
@@ -184,13 +185,13 @@ export function createGarage({ renderer, camera, additive, onSelect, onCity, onR
   // ---------- Loja ----------
   const forSale = () => { // o carro vem antes; depois, a peça em prova
     const spec = CARS[index]; if (!shop.hasCar(spec.id)) return { name: spec.name, price: shop.carPrice(spec.id) };
-    const m = shop.missing(spec.id, setup); return m && { price: m.price, name: m.kind === 'neon' ? 'kit de neon' : m.kind === 'wheels' ? `rodas ${WHEELS.find(w => w[0] === m.v)[1]}` : `${active().name} ${PARTS[m.kind].find(p => p[0] === m.v)[1]}` };
+    const m = shop.missing(spec.id, setup); return m && { price: m.price, name: m.kind === 'neon' ? diz('kit de neon') : m.kind === 'wheels' ? diz`rodas ${WHEELS.find(w => w[0] === m.v)[1]}` : `${active().name} ${PARTS[m.kind].find(p => p[0] === m.v)[1]}` };
   };
   function till() {
     const item = forSale(), short = item ? item.price - shop.money : 0, mine = shop.hasCar(CARS[index].id), lacks = shop.lacks(CARS[index].id);
     $('money').textContent = cash(shop.money);
     $('buy').hidden = !item; $('buy').disabled = busy || short > 0 || lacks > 0;
-    if (item) { const text = lacks ? lacks > 1 ? `Faltam ${lacks} estrelas` : 'Falta 1 estrela' : short > 0 ? `Faltam ${cash(short)}` : `Comprar por ${cash(item.price)}`; $('buy').textContent = text; $('buy').setAttribute('aria-label', `${item.name}: ${text}`); }
+    if (item) { const text = lacks ? lacks > 1 ? diz`Faltam ${lacks} estrelas` : diz('Falta 1 estrela') : short > 0 ? diz`Faltam ${cash(short)}` : diz`Comprar por ${cash(item.price)}`; $('buy').textContent = text; $('buy').setAttribute('aria-label', `${item.name}: ${text}`); }
     $('go').hidden = $('quick').hidden = !mine; $('go').disabled = $('quick').disabled = $('test').disabled = busy;
   }
   $('buy').addEventListener('click', () => {
@@ -205,17 +206,17 @@ export function createGarage({ renderer, camera, additive, onSelect, onCity, onR
   const colors = (items, get, set, extra) => ({ items: items.map(([n, v]) => ({ n, v, color: v })), get, set, ...extra });
   let where = ''; const dial = () => kept.trim[where] ?? kept.trim[''] ?? [0, 0, 0]; // where = pista do acerto à mostra ('' = todas)
   const TABS = [
-    { id: 'car', name: 'Carros', groups: [{ strip: true, items: LIST.map((c, v) => ({ n: c.name, v })), get: place, set: v => { if (v !== place()) select(home(v), v > place() ? 1 : -1); }, price: v => shop.carPrice(LIST[v].id), stars: v => shop.lacks(LIST[v].id) && shop.opensAt(LIST[v].id) },
-      { get items() { const root = rootOf(CARS[index]), all = CARS.filter(c => rootOf(c) === root); return all.length > 1 ? all.map(c => ({ n: `Versão ${c.name}`, v: c.id })) : []; }, get: () => CARS[index].id, set: version, price: v => shop.carPrice(v) }] },
-    { id: 'engine', name: 'Motor', groups: [list('engine')] }, { id: 'gearbox', name: 'Câmbio', groups: [list('gearbox')] }, { id: 'diff', name: 'Diferencial', groups: [list('diff')] }, { id: 'tires', name: 'Pneus', groups: [list('tires')] }, { id: 'brakes', name: 'Freios', groups: [list('brakes')] }, { id: 'weight', name: 'Peso', groups: [list('weight')] },
-    { id: 'aero', name: 'Aerodinâmica', groups: [list('aero')] }, { id: 'nitro', name: 'Nitro', groups: [list('nitro')] },
-    { id: 'trim', name: 'Acerto', groups: [{ label: 'Pista', items: PLACES.map(([v, n]) => ({ n, v })), get: () => where, set: v => { where = v; render(); } },
+    { id: 'car', name: diz('Carros'), groups: [{ strip: true, items: LIST.map((c, v) => ({ n: c.name, v })), get: place, set: v => { if (v !== place()) select(home(v), v > place() ? 1 : -1); }, price: v => shop.carPrice(LIST[v].id), stars: v => shop.lacks(LIST[v].id) && shop.opensAt(LIST[v].id) },
+      { get items() { const root = rootOf(CARS[index]), all = CARS.filter(c => rootOf(c) === root); return all.length > 1 ? all.map(c => ({ n: diz`Versão ${c.name}`, v: c.id })) : []; }, get: () => CARS[index].id, set: version, price: v => shop.carPrice(v) }] },
+    { id: 'engine', name: diz('Motor'), groups: [list('engine')] }, { id: 'gearbox', name: diz('Câmbio'), groups: [list('gearbox')] }, { id: 'diff', name: diz('Diferencial'), groups: [list('diff')] }, { id: 'tires', name: diz('Pneus'), groups: [list('tires')] }, { id: 'brakes', name: diz('Freios'), groups: [list('brakes')] }, { id: 'weight', name: diz('Peso'), groups: [list('weight')] },
+    { id: 'aero', name: diz('Aerodinâmica'), groups: [list('aero')] }, { id: 'nitro', name: diz('Nitro'), groups: [list('nitro')] },
+    { id: 'trim', name: diz('Acerto'), groups: [{ label: diz('Pista'), items: PLACES.map(([v, n]) => ({ n, v })), get: () => where, set: v => { where = v; render(); } },
       ...DIALS.map(({ name, steps }, k) => ({ label: name, items: steps.map((n, i) => ({ n, v: STEPS[i] })), get: () => dial()[k], set: v => { const t = [...dial()]; t[k] = v; modify({ trim: { ...kept.trim, [where]: t } }); } })),
-      { get items() { return where && kept.trim[where] ? [{ n: 'Usar aqui o acerto de todas as pistas', v: 1 }] : []; }, get: () => 0, set: () => { const { [where]: _, ...trim } = kept.trim; modify({ trim }); render(); } }] },
-    { id: 'paint', name: 'Pintura', groups: [colors([['Original', ''], ...COLORS], () => setup.paint?.color ?? '', (v, quiet) => modify({ paint: v ? { color: v, finish: setup.paint?.finish ?? 'gloss' } : null }, quiet), { custom: true }),
+      { get items() { return where && kept.trim[where] ? [{ n: diz('Usar aqui o acerto de todas as pistas'), v: 1 }] : []; }, get: () => 0, set: () => { const { [where]: _, ...trim } = kept.trim; modify({ trim }); render(); } }] },
+    { id: 'paint', name: diz('Pintura'), groups: [colors([[diz('Original'), ''], ...COLORS], () => setup.paint?.color ?? '', (v, quiet) => modify({ paint: v ? { color: v, finish: setup.paint?.finish ?? 'gloss' } : null }, quiet), { custom: true }),
       { get items() { return Object.entries(FINISHES).filter(([, f]) => !f.crown || shop.legend).map(([v, f]) => ({ n: f.name, v })); }, get: () => setup.paint?.finish, set: v => modify({ paint: { color: setup.paint?.color ?? CARS[index].factory, finish: v } }) }] },
-    { id: 'wheels', name: 'Rodas', groups: [{ strip: true, items: WHEELS.map(([v, n]) => ({ n, v })), get: () => setup.wheels, set: v => modify({ wheels: v }), price: v => partPrice('wheels', v) }, colors(RIMS, () => setup.rim, v => modify({ rim: v }))] },
-    { id: 'drop', name: 'Altura', groups: [list('drop')] }, { id: 'neon', name: 'Neon', groups: [colors(NEONS, () => setup.neon, v => modify({ neon: v }), { price: v => partPrice('neon', v) })] },
+    { id: 'wheels', name: diz('Rodas'), groups: [{ strip: true, items: WHEELS.map(([v, n]) => ({ n, v })), get: () => setup.wheels, set: v => modify({ wheels: v }), price: v => partPrice('wheels', v) }, colors(RIMS, () => setup.rim, v => modify({ rim: v }))] },
+    { id: 'drop', name: diz('Altura'), groups: [list('drop')] }, { id: 'neon', name: diz('Neon'), groups: [colors(NEONS, () => setup.neon, v => modify({ neon: v }), { price: v => partPrice('neon', v) })] },
   ];
   const active = () => TABS.find(t => t.id === tab);
   const button = (label, click) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.addEventListener('click', click); return b; };
@@ -230,11 +231,11 @@ export function createGarage({ renderer, camera, additive, onSelect, onCity, onR
         const b = button(o.color ? '' : o.n, () => { g.set(o.v); mark(); });
         if (o.color) { b.className = 'swatch'; b.style.background = o.color; b.title = o.n; b.setAttribute('aria-label', o.n); }
         const cost = g.price?.(o.v);
-        if (cost) { b.classList.add('locked'); if (o.color) { b.title += `, ${cash(cost)}`; b.setAttribute('aria-label', b.title); } else { const s = document.createElement('small'); const need = g.stars?.(o.v); b.classList.toggle('shut', !!need); s.textContent = need ? `${need} estrelas` : cash(cost); b.append(' ', s); } }
+        if (cost) { b.classList.add('locked'); if (o.color) { b.title += `, ${cash(cost)}`; b.setAttribute('aria-label', b.title); } else { const s = document.createElement('small'); const need = g.stars?.(o.v); b.classList.toggle('shut', !!need); s.textContent = need ? diz`${need} estrelas` : cash(cost); b.append(' ', s); } }
         row.append(b); return [b, o.v];
       });
       if (g.custom) {
-        const l = document.createElement('label'), i = document.createElement('input'); l.className = 'swatch any'; l.title = 'Escolher outra cor'; i.type = 'color'; i.setAttribute('aria-label', 'Escolher outra cor');
+        const l = document.createElement('label'), i = document.createElement('input'); l.className = 'swatch any'; l.title = diz('Escolher outra cor'); i.type = 'color'; i.setAttribute('aria-label', diz('Escolher outra cor'));
         i.value = g.get() || CARS[index].factory; i.addEventListener('input', () => g.set(i.value, true)); i.addEventListener('change', onFit); // arrastando a cor, o som só sai ao soltar
         l.append(i); row.append(l); g.any = l;
       }
@@ -283,7 +284,7 @@ export function createGarage({ renderer, camera, additive, onSelect, onCity, onR
     leaving = true; drive(current, FAR); document.body.classList.add('fade');
     setTimeout(async () => {
       try { await go({ spec: CARS[index], loaded, setup: look }); }
-      catch (err) { console.error(err); enter(); $('blurb').textContent = 'Não consegui sair da garagem. Tente de novo.'; }
+      catch (err) { console.error(err); enter(); $('blurb').textContent = diz('Não consegui sair da garagem. Tente de novo.'); }
       document.body.classList.remove('fade');
     }, 750);
   }

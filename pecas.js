@@ -1,18 +1,19 @@
 // Peças procedurais: medem a carroceria com raios e se moldam a qualquer carro.
+import { diz } from './idioma.js';
 import * as THREE from 'three';
 
 export const PARTS = {
   // aerofólio, capô e body kit saíram da garagem; makePart ainda monta os dos rivais
-  drop: [['none', 'Original'], ['low', 'Baixa'], ['slam', 'No chão']],
+  drop: [['none', diz('Original')], ['low', diz('Baixa')], ['slam', diz('No chão')]],
   // melhorias: mudam a física (upgrade em sim.js), não o visual
-  engine: [['none', 'Original'], ['s1', 'Rua'], ['s2', 'Esportivo'], ['s3', 'Corrida']],
-  tires: [['none', 'Originais'], ['s1', 'Rua'], ['s2', 'Esportivos'], ['s3', 'Corrida']],
-  gearbox: [['none', 'Original'], ['s1', 'Rua'], ['s2', 'Esportivo'], ['s3', 'Corrida']],
-  diff: [['none', 'Original'], ['s1', 'Rua'], ['s2', 'Esportivo'], ['s3', 'Corrida']],
-  aero: [['none', 'Original'], ['s1', 'Fundo liso'], ['s2', 'Dutos selados'], ['s3', 'Pacote de pista']],
-  nitro: [['none', 'Original'], ['s1', 'Tanque médio'], ['s2', 'Tanque grande'], ['s3', 'Tanque duplo']],
-  brakes: [['none', 'Originais'], ['s1', 'Rua'], ['s2', 'Esportivos'], ['s3', 'Corrida']],
-  weight: [['none', 'Original'], ['s1', 'Banco leve'], ['s2', 'Interior vazio'], ['s3', 'Fibra de carbono']],
+  engine: [['none', diz('Original')], ['s1', diz('Rua')], ['s2', diz('Esportivo')], ['s3', diz('Corrida')]],
+  tires: [['none', diz('Originais')], ['s1', diz('Rua')], ['s2', diz('Esportivos')], ['s3', diz('Corrida')]],
+  gearbox: [['none', diz('Original')], ['s1', diz('Rua')], ['s2', diz('Esportivo')], ['s3', diz('Corrida')]],
+  diff: [['none', diz('Original')], ['s1', diz('Rua')], ['s2', diz('Esportivo')], ['s3', diz('Corrida')]],
+  aero: [['none', diz('Original')], ['s1', diz('Fundo liso')], ['s2', diz('Dutos selados')], ['s3', diz('Pacote de pista')]],
+  nitro: [['none', diz('Original')], ['s1', diz('Tanque médio')], ['s2', diz('Tanque grande')], ['s3', diz('Tanque duplo')]],
+  brakes: [['none', diz('Originais')], ['s1', diz('Rua')], ['s2', diz('Esportivos')], ['s3', diz('Corrida')]],
+  weight: [['none', diz('Original')], ['s1', diz('Banco leve')], ['s2', diz('Interior vazio')], ['s3', diz('Fibra de carbono')]],
 };
 export const DROP = { none: 0, low: 0.04, slam: 0.075 };
 

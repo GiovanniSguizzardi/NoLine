@@ -1,4 +1,5 @@
 // Polícia: quem provoca vira procurado. Uma, três ou quatro viaturas perseguem em formação, uma por vez tenta fechar a frente, e no nível 3 há bloqueios com uma passagem. Foge quem sai da vista. Lógica pura, testada em policia.test.mjs
+import { diz } from './idioma.js';
 import { DT, FLEET, TRACK, upgrade, clamp, createWorld, step, autopilot, locate } from './sim.js';
 import { KIT } from './corrida.js';
 import { nearest, edge, roam, trackBy } from './cidade.js';
@@ -19,12 +20,12 @@ const POST = [[0, 6.5], [3.4, 14], [-3.4, 22], [0, 31]]; // formação: [para o 
 
 // Missões de fuga: começam em um ponto do mapa, com o nível fixo. times = segundos até escapar para bronze, prata e ouro
 export const ESCAPES = [
-  { id: 'fuga-centro', name: 'Primeira fuga', level: 1, near: [560, 100], times: [110, 65, 40] },
-  { id: 'fuga-neon', name: 'Fuga no Neon', level: 1, near: [330, 60], times: [110, 65, 40] },
-  { id: 'fuga-historico', name: 'Fuga nas pedras', level: 2, near: [-450, 640], times: [140, 90, 50] },
-  { id: 'fuga-porto', name: 'Fuga no Porto', level: 2, near: [60, -330], times: [140, 90, 50] },
-  { id: 'fuga-chinatown', name: 'Fuga na Chinatown', level: 3, near: [-450, -260], times: [160, 100, 60] },
-  { id: 'fuga-industrial', name: 'Cerco na Zona Industrial', level: 3, near: [1050, -300], times: [160, 100, 60] },
+  { id: 'fuga-centro', name: diz('Primeira fuga'), level: 1, near: [560, 100], times: [110, 65, 40] },
+  { id: 'fuga-neon', name: diz('Fuga no Neon'), level: 1, near: [330, 60], times: [110, 65, 40] },
+  { id: 'fuga-historico', name: diz('Fuga nas pedras'), level: 2, near: [-450, 640], times: [140, 90, 50] },
+  { id: 'fuga-porto', name: diz('Fuga no Porto'), level: 2, near: [60, -330], times: [140, 90, 50] },
+  { id: 'fuga-chinatown', name: diz('Fuga na Chinatown'), level: 3, near: [-450, -260], times: [160, 100, 60] },
+  { id: 'fuga-industrial', name: diz('Cerco na Zona Industrial'), level: 3, near: [1050, -300], times: [160, 100, 60] },
 ].map(e => { const q = nearest(...e.near, true, 0); return { ...e, at: [q.px, q.pz], flee: true, color: '#ff3b30' }; });
 const PAY = [0, 500, 1100, 2000]; // vezes o nível
 export const medalOf = (e, t) => t > 0 ? e.times.filter(g => t <= g).length : 0;

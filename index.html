@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NoLine</title>
+<meta name="description" content="Corridas de rua à noite, no navegador. Freada, traçado e saída de curva valem mais que tudo. 20 cars, 9 bosses, free, no install.">
+<meta property="og:type" content="website"><meta property="og:site_name" content="NoLine"><meta property="og:title" content="NoLine: corridas de rua à noite">
+<meta property="og:description" content="Jogo grátis de corrida que abre no navegador do computador: 20 carros, 9 chefes e uma cidade inteira. Português, English, Español.">
+<meta property="og:url" content="https://giovannisguizzardi.github.io/NoLine/"><meta property="og:image" content="https://giovannisguizzardi.github.io/NoLine/capa.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="NoLine">
+<meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#080a13">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23080a13'/%3E%3Cpath d='M8 26L11 6L20 26L23 6' fill='none' stroke='%23ffc53d' stroke-width='4' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
   * { box-sizing: border-box; margin: 0 }
@@ -58,8 +63,11 @@
   @media (prefers-reduced-motion: reduce) { #vs.in > * { animation: none !important } }
   .menu .hud { display: none !important }
   body:not(.menu) :is(#garage, #radio) { display: none }
-  body::after { content: "Carregando"; display: grid; place-items: center; font-size: 26px; font-weight: bold; font-style: italic; color: #0000; position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .35s }
+  body::after { content: attr(data-wait); display: grid; place-items: center; font-size: 26px; font-weight: bold; font-style: italic; color: #0000; position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .35s }
   body.fade::after { opacity: 1; animation: wait .4s 1s both } @keyframes wait { to { color: #cfd6ea } } /* só escreve se a tela escura demorar mais de 1 s */
+  body.boot::after { opacity: 1; color: #cfd6ea; transition: none }
+  /* Recado para quem abre no celular ou num computador sem 3D */
+  #visit { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; justify-items: start; gap: 16px; padding: 8vw; background: #080a13; border-left: 10px solid #ffc53d } #visit h1 { font-size: 46px; font-style: italic; line-height: 1 } #visit p { font-size: 20px; line-height: 1.4; max-width: 34em } #visit div { display: flex; flex-wrap: wrap; gap: 12px } #visit button { font-size: 20px; padding: 12px 24px; background: #ffc53d; color: #14110a; font-weight: bold; text-shadow: none } #visit button + button { background: #2a3048; color: #fff }
   #aim, #raim { display: block; font-style: normal; font-size: 16px; color: #ffc53d }
   /* Música da garagem: mesma largura da ficha do carro, logo abaixo dela */
   #tplay::before { content: ''; display: inline-block; border: solid transparent; border-width: 7px 0 7px 12px; border-left-color: currentColor }
@@ -81,7 +89,35 @@
 } }
 </script>
 </head>
-<body class="menu">
+<body class="menu boot">
+<script>
+// Antes de tudo: escolhe o idioma (o do endereço, o guardado ou o do navegador; quem já jogava segue em português) e avisa quem não vai conseguir jogar. O jogo só começa a baixar depois
+(() => {
+  let saved; try { const c = JSON.parse(localStorage.getItem('ucg-config')); saved = c && c.lang || localStorage.getItem('ucg-loja') && 'pt'; } catch (e) { /* sem armazenamento */ }
+  const want = String(new URLSearchParams(location.search).get('lang') || saved || navigator.language || 'en').slice(0, 2).toLowerCase(), lang = ['pt', 'es'].includes(want) ? want : 'en';
+  document.documentElement.lang = lang === 'pt' ? 'pt-BR' : lang;
+  const say = {
+    pt: { wait: 'Carregando', phone: 'Este jogo é para computador', phone2: 'NoLine precisa de teclado ou de um controle, e baixa cerca de 30 MB. Mande o link para o seu computador e jogue por lá.', send: 'Mandar o link', copied: 'Link copiado', go: 'Abrir mesmo assim', gl: 'O 3D está desligado neste navegador', gl2: 'O jogo precisa dele para aparecer. Atualize o navegador (Chrome, Edge ou Firefox), ligue a aceleração de hardware nas configurações dele e atualize o driver da placa de vídeo. Depois, tente de novo.', again: 'Tentar de novo', net: 'O jogo não carregou', net2: 'Confira a internet e tente de novo. Se continuar, atualize o navegador.' },
+    en: { wait: 'Loading', phone: 'This game is for computers', phone2: 'NoLine needs a keyboard or a controller, and downloads about 30 MB. Send the link to your computer and play there.', send: 'Send the link', copied: 'Link copied', go: 'Open anyway', gl: '3D is turned off in this browser', gl2: 'The game needs it to show anything. Update your browser (Chrome, Edge or Firefox), turn on hardware acceleration in its settings and update your graphics driver. Then try again.', again: 'Try again', net: "The game didn't load", net2: 'Check your internet connection and try again. If it keeps happening, update your browser.' },
+    es: { wait: 'Cargando', phone: 'Este juego es para computadora', phone2: 'NoLine necesita teclado o un control, y descarga unos 30 MB. Envía el enlace a tu computadora y juega ahí.', send: 'Enviar el enlace', copied: 'Enlace copiado', go: 'Abrir de todos modos', gl: 'El 3D está desactivado en este navegador', gl2: 'El juego lo necesita para mostrarse. Actualiza el navegador (Chrome, Edge o Firefox), activa la aceleración por hardware en sus ajustes y actualiza el controlador de la tarjeta gráfica. Después, inténtalo de nuevo.', again: 'Intentar de nuevo', net: 'El juego no cargó', net2: 'Revisa tu conexión e inténtalo de nuevo. Si sigue igual, actualiza el navegador.' },
+  }[lang];
+  document.body.dataset.wait = say.wait;
+  function warn(title, text, ...buttons) {
+    const box = document.createElement('div'), h = document.createElement('h1'), p = document.createElement('p'), row = document.createElement('div'); box.id = 'visit'; box.setAttribute('role', 'alertdialog'); h.textContent = title; p.textContent = text;
+    for (const [name, click] of buttons) { const b = document.createElement('button'); b.textContent = name; b.onclick = () => click(b, box); row.append(b); } box.append(h, p, row); document.body.append(box); row.firstChild.focus();
+  }
+  const reload = [say.again, () => location.reload()];
+  function start() { const s = document.createElement('script'); s.type = 'module'; s.src = 'main.js'; s.onerror = () => warn(say.net, say.net2, reload); document.body.append(s); }
+  const send = async b => { try { if (navigator.share) await navigator.share({ title: 'NoLine', url: location.href }); else { await navigator.clipboard.writeText(location.href); b.textContent = say.copied; } } catch (e) { /* desistiu de enviar */ } };
+  addEventListener('DOMContentLoaded', () => { // celular = só toque, sem mouse por perto
+    let gl = null; try { gl = document.createElement('canvas').getContext('webgl2'); } catch (e) { /* sem 3D */ }
+    if (!gl || !HTMLScriptElement.supports || !HTMLScriptElement.supports('importmap')) return warn(say.gl, say.gl2, reload);
+    const lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); // era só o teste
+    if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) return warn(say.phone, say.phone2, [say.send, send], [say.go, (b, box) => { box.remove(); start(); }]);
+    start();
+  });
+})();
+</script>
 <div class="hud" id="times">
   <small>Volta</small><b id="lap">0:00.00</b>
   <small>Última</small><b id="last">–</b>
@@ -95,6 +131,7 @@
   <h2 id="place"></h2><div id="rstars" aria-hidden="true"></div><table id="table"></table><p id="news"></p>
   <div><button id="again">Correr de novo <kbd data-pad="A"></kbd></button><button id="tocity">Cidade <kbd data-pad="B"></kbd></button><button id="leave">Garagem</button></div>
 </div>
+<div class="hud" id="saved" role="status"></div>
 <div class="hud" id="city">
   <b id="where"></b><span id="stars"></span>
   <div id="gps"><i id="arrow"></i><span><span id="target"></span> <b id="dist"></b><br><em id="aim"></em><small><span data-pad="↓">J</span> missões, <span data-pad="→">T</span> troca o destino, <span data-pad="↑">M</span> mapa</small></span></div>
@@ -141,9 +178,9 @@
     <div id="foot">
       <details><summary>Controles</summary>
         <dl>
-          <dt>← →</dt><dd>na garagem, trocar a opção</dd>
-          <dt>↑ ↓</dt><dd>na garagem, trocar a aba</dd>
-          <dt>Arrastar</dt><dd>girar a câmera da garagem</dd>
+          <dt>← →</dt><dd data-only="garage">na garagem, trocar a opção</dd>
+          <dt>↑ ↓</dt><dd data-only="garage">na garagem, trocar a aba</dd>
+          <dt>Arrastar</dt><dd data-only="garage">girar a câmera da garagem</dd>
           <dt>W A S D ou setas</dt><dd>acelerar, frear e virar</dd>
           <dt>Shift</dt><dd>nitro</dd>
           <dt>Espaço</dt><dd>freio de mão; na arrancada, trocar de marcha (E também serve)</dd>
@@ -153,7 +190,7 @@
           <dt>L</dt><dd>mostrar ou esconder o traçado</dd>
           <dt>J</dt><dd>abrir ou fechar as missões</dd>
           <dt>M</dt><dd>dirigindo, abrir ou fechar o mapa: a rolagem aproxima, arrastar move e o clique marca o destino</dd>
-          <dt>M e N</dt><dd>na garagem, ligar ou desligar a música e pular para a próxima</dd>
+          <dt>M e N</dt><dd data-only="garage">na garagem, ligar ou desligar a música e pular para a próxima</dd>
           <dt>R</dt><dd>voltar para a pista</dd>
           <dt>T</dt><dd>na cidade, trocar o destino</dd>
           <dt>Enter</dt><dd>na garagem, comprar ou sair; na cidade, entrar no evento; no resultado, correr de novo</dd>
@@ -168,11 +205,14 @@
 <dialog id="pause" aria-label="Menu">
   <section class="root" data-panel="title" hidden><h1 class="logo"><svg viewBox="-4 -14 640 128" role="img" aria-label="NoLine"><defs><linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="400" y1="0" x2="660" y2="0"><stop stop-color="#ffc53d"/><stop offset="1" stop-color="#ffc53d" stop-opacity="0"/></linearGradient></defs><g fill="none" stroke-width="17" stroke-linejoin="round" transform="skewX(-12) translate(22 0)"><path pathLength="1" stroke="#fff" d="M0 100V0L58 100V0"/><path pathLength="1" stroke="#fff" d="M110 32h6q24 0 24 24v20q0 24-24 24h-6q-24 0-24-24V56q0-24 24-24z"/><path pathLength="1" stroke="#ffc53d" d="M172 0V100H222"/><path pathLength="1" stroke="#ffc53d" d="M242 108V32M242 16V-2"/><path pathLength="1" stroke="#ffc53d" d="M272 108V56q0-24 24-24h2q24 0 24 24V108"/><path pathLength="1" stroke="url(#fade)" d="M352 68h54V56q0-24-24-24h-6q-24 0-24 24v20q0 24 24 24H470C530 100 540 58 600 58H680"/></g></svg></h1>
     <button id="play"><span>Jogar</span><small data-hint="play"></small></button><button data-open="tasks"><span>Missões</span><small data-hint="tasks"></small></button><button data-open="config"><span>Configurações</span><small data-hint="config"></small></button><button data-open="saves" id="tsaves"><span>Perfis</span><small data-hint="saves"></small></button><button data-open="end" id="tend" hidden><span>Sua carreira</span><small data-hint="end"></small></button><button data-open="credits"><span>Créditos</span><small data-hint="credits"></small></button>
+    <div id="langs" role="group" aria-label="Idioma"><button value="pt" lang="pt-BR">Português</button><button value="en" lang="en">English</button><button value="es" lang="es">Español</button></div>
     <p id="mudo">Para ligar o som, clique ou aperte uma tecla do teclado uma vez. O navegador só libera assim.</p>
     <p class="keys"><span><kbd>↑</kbd> <kbd>↓</kbd> escolher</span><span><kbd data-pad="A">Enter</kbd> abrir</span><span><kbd data-pad="B">Esc</kbd> fechar</span></p><ul class="facts"></ul></section>
   <section class="root" data-panel="main"><h2>Pausa</h2><p id="pwhere"></p>
-    <button id="resume"><span>Continuar</span><small data-hint="resume"></small></button><button data-open="tasks"><span>Missões</span><small data-hint="tasks"></small></button><button data-open="map"><span>Mapa</span><small data-hint="map"></small></button><button data-open="config"><span>Configurações</span><small data-hint="config"></small></button><button id="quit"><span>Sair da corrida</span><small data-hint="quit"></small></button>
+    <button id="resume"><span>Continuar</span><small data-hint="resume"></small></button><button data-open="tasks"><span>Missões</span><small data-hint="tasks"></small></button><button data-open="map"><span>Mapa</span><small data-hint="map"></small></button><button data-open="config"><span>Configurações</span><small data-hint="config"></small></button><button id="save"><span>Salvar jogo</span><small data-hint="save"></small></button><button id="quit"><span>Sair da corrida</span><small data-hint="quit"></small></button>
     <p class="keys"><span><kbd>↑</kbd> <kbd>↓</kbd> escolher</span><span><kbd data-pad="A">Enter</kbd> abrir</span><span><kbd data-pad="B">Esc</kbd> fechar</span></p><ul class="facts"></ul></section>
+  <section class="root" data-panel="leave" hidden><h2>Sair sem salvar?</h2><p id="lwhat" role="alert"></p><p>Corridas, desafios, radares, fugas e compras já foram salvos sozinhos.</p>
+    <button id="lsave"><span>Salvar e sair</span><small>Grava tudo e volta para a garagem</small></button><button id="lquit"><span>Sair sem salvar</span><small>Perde o que ainda não foi salvo</small></button><button data-open="main"><span>Continuar dirigindo</span><small>Volta para o menu da cidade</small></button></section>
   <section class="root" data-panel="end" hidden><h1 id="etitle"></h1><p id="ewhy"></p><table id="estats"></table><ul id="eleft"></ul><p id="esince"></p>
     <button id="ecrown"><span></span><small></small></button>
     <button id="eplay"><span>Continuar jogando</span><small data-hint="eplay"></small></button><button data-open="credits"><span>Créditos</span><small data-hint="credits"></small></button></section>
@@ -205,6 +245,9 @@
       <div class="opt"><label for="cghost">Fantasma da melhor volta</label><input id="cghost" type="checkbox"></div>
       <div class="opt"><label for="crumble">Vibração do controle</label><input id="crumble" type="checkbox"></div>
     </fieldset>
+    <fieldset><legend>Idioma</legend>
+      <div class="opt"><label for="clang">Idioma</label><select id="clang"><option value="pt" lang="pt-BR">Português</option><option value="en" lang="en">English</option><option value="es" lang="es">Español</option></select></div><p id="lnote"></p>
+    </fieldset>
     <fieldset><legend>Seu progresso</legend>
       <div class="opt tall"><div class="row"><button id="csave">Salvar cópia</button><button id="copen">Abrir cópia</button><input id="cfile" type="file" accept=".json,application/json" hidden></div></div>
       <div id="cnote"><p id="ctext" aria-live="polite">O progresso fica só neste navegador e some se você limpar os dados dele. A cópia é um arquivo que guarda dinheiro, carros, peças, medalhas e recordes do perfil em uso.</p><button id="cswap" hidden>Trocar pelo da cópia</button></div>
@@ -232,7 +275,7 @@
         <li><a href="https://sketchfab.com/3d-models/generic-civil-service-vehicles-pack-8ff2a13f30914932a70c7950cfa58465" target="_blank" rel="noopener">Generic civil service vehicles pack</a>, de Comrade1280 (trânsito). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
         <li><a href="https://sketchfab.com/3d-models/corvette-stingray-edabade6d6074197ba73a52809e398a4" target="_blank" rel="noopener">Corvette Stingray</a>, de Harri3D (Arraia V8). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
         <li><a href="https://sketchfab.com/3d-models/fictional-supercar-v12-goblin-0a20e49ad5774d778567cb5c3f345786" target="_blank" rel="noopener">Fictional supercar - V12 Goblin</a>, de ollitei. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
-        <li><a href="https://sketchfab.com/3d-models/none-b309fd3321104879b353ab3ffe66baf2" target="_blank" rel="noopener">RED VORTEX - Premium Hypercar</a>, de Arif | 3D Assets, com menos triângulos e sem interior (Vortex). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://sketchfab.com/3d-models/none-b309fd3321104879b353ab3ffe66baf2" target="_blank" rel="noopener">RED VORTEX - Premium Hypercar</a>, de Arif | 3D Assets (Vortex, com menos triângulos e sem interior). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
         <li><a href="https://sketchfab.com/3d-models/generic-supercar-cheetah-f5420af7b30c4e8c874be33cc58724f2" target="_blank" rel="noopener">Generic Supercar "Cheetah"</a>, de mk2design. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
         <li><a href="https://sketchfab.com/3d-models/none-128691a403ec4dd5af28c2e7c9037a3a" target="_blank" rel="noopener">Lolita '91</a>, de Daniel Zhabotinsky (Brisa '91). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
         <li><a href="https://sketchfab.com/3d-models/none-97b15b067111443ebe05840137b49c65" target="_blank" rel="noopener">Asti Stradale '89</a>, de Daniel Zhabotinsky. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
@@ -345,6 +388,5 @@
       </ul>
     </div></div></section>
 </dialog>
-<script type="module" src="main.js"></script>
 </body>
 </html>
