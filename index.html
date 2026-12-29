@@ -90,6 +90,7 @@
 </script>
 </head>
 <body class="menu boot">
+<script type="module" src="numeros.js"></script>
 <script>
 // Antes de tudo: escolhe o idioma (o do endereço, o guardado ou o do navegador; quem já jogava segue em português) e avisa quem não vai conseguir jogar. O jogo só começa a baixar depois
 (() => {
@@ -102,18 +103,18 @@
     es: { wait: 'Cargando', phone: 'Este juego es para computadora', phone2: 'NoLine necesita teclado o un control, y descarga unos 30 MB. Envía el enlace a tu computadora y juega ahí.', send: 'Enviar el enlace', copied: 'Enlace copiado', go: 'Abrir de todos modos', gl: 'El 3D está desactivado en este navegador', gl2: 'El juego lo necesita para mostrarse. Actualiza el navegador (Chrome, Edge o Firefox), activa la aceleración por hardware en sus ajustes y actualiza el controlador de la tarjeta gráfica. Después, inténtalo de nuevo.', again: 'Intentar de nuevo', net: 'El juego no cargó', net2: 'Revisa tu conexión e inténtalo de nuevo. Si sigue igual, actualiza el navegador.' },
   }[lang];
   document.body.dataset.wait = say.wait;
-  function warn(title, text, ...buttons) {
+  function warn(kind, title, text, ...buttons) { dispatchEvent(new CustomEvent('barrado', { detail: kind })); // numeros.js conta quantos param aqui
     const box = document.createElement('div'), h = document.createElement('h1'), p = document.createElement('p'), row = document.createElement('div'); box.id = 'visit'; box.setAttribute('role', 'alertdialog'); h.textContent = title; p.textContent = text;
     for (const [name, click] of buttons) { const b = document.createElement('button'); b.textContent = name; b.onclick = () => click(b, box); row.append(b); } box.append(h, p, row); document.body.append(box); row.firstChild.focus();
   }
   const reload = [say.again, () => location.reload()];
-  function start() { const s = document.createElement('script'); s.type = 'module'; s.src = 'main.js'; s.onerror = () => warn(say.net, say.net2, reload); document.body.append(s); }
+  function start() { const s = document.createElement('script'); s.type = 'module'; s.src = 'main.js'; s.onerror = () => warn('rede', say.net, say.net2, reload); document.body.append(s); }
   const send = async b => { try { if (navigator.share) await navigator.share({ title: 'NoLine', url: location.href }); else { await navigator.clipboard.writeText(location.href); b.textContent = say.copied; } } catch (e) { /* desistiu de enviar */ } };
   addEventListener('DOMContentLoaded', () => { // celular = só toque, sem mouse por perto
     let gl = null; try { gl = document.createElement('canvas').getContext('webgl2'); } catch (e) { /* sem 3D */ }
-    if (!gl || !HTMLScriptElement.supports || !HTMLScriptElement.supports('importmap')) return warn(say.gl, say.gl2, reload);
+    if (!gl || !HTMLScriptElement.supports || !HTMLScriptElement.supports('importmap')) return warn('sem3d', say.gl, say.gl2, reload);
     const lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); // era só o teste
-    if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) return warn(say.phone, say.phone2, [say.send, send], [say.go, (b, box) => { box.remove(); start(); }]);
+    if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) return warn('celular', say.phone, say.phone2, [say.send, send], [say.go, (b, box) => { box.remove(); start(); }]);
     start();
   });
 })();
@@ -205,6 +206,7 @@
 <dialog id="pause" aria-label="Menu">
   <section class="root" data-panel="title" hidden><h1 class="logo"><svg viewBox="-4 -14 640 128" role="img" aria-label="NoLine"><defs><linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="400" y1="0" x2="660" y2="0"><stop stop-color="#ffc53d"/><stop offset="1" stop-color="#ffc53d" stop-opacity="0"/></linearGradient></defs><g fill="none" stroke-width="17" stroke-linejoin="round" transform="skewX(-12) translate(22 0)"><path pathLength="1" stroke="#fff" d="M0 100V0L58 100V0"/><path pathLength="1" stroke="#fff" d="M110 32h6q24 0 24 24v20q0 24-24 24h-6q-24 0-24-24V56q0-24 24-24z"/><path pathLength="1" stroke="#ffc53d" d="M172 0V100H222"/><path pathLength="1" stroke="#ffc53d" d="M242 108V32M242 16V-2"/><path pathLength="1" stroke="#ffc53d" d="M272 108V56q0-24 24-24h2q24 0 24 24V108"/><path pathLength="1" stroke="url(#fade)" d="M352 68h54V56q0-24-24-24h-6q-24 0-24 24v20q0 24 24 24H470C530 100 540 58 600 58H680"/></g></svg></h1>
     <button id="play"><span>Jogar</span><small data-hint="play"></small></button><button data-open="tasks"><span>Missões</span><small data-hint="tasks"></small></button><button data-open="config"><span>Configurações</span><small data-hint="config"></small></button><button data-open="saves" id="tsaves"><span>Perfis</span><small data-hint="saves"></small></button><button data-open="end" id="tend" hidden><span>Sua carreira</span><small data-hint="end"></small></button><button data-open="credits"><span>Créditos</span><small data-hint="credits"></small></button>
+    <p id="avisa" hidden>O jogo envia números anônimos de uso, sem nome nem e‑mail. Para desligar, vá em Configurações.</p>
     <div id="langs" role="group" aria-label="Idioma"><button value="pt" lang="pt-BR">Português</button><button value="en" lang="en">English</button><button value="es" lang="es">Español</button></div>
     <p id="mudo">Para ligar o som, clique ou aperte uma tecla do teclado uma vez. O navegador só libera assim.</p>
     <p class="keys"><span><kbd>↑</kbd> <kbd>↓</kbd> escolher</span><span><kbd data-pad="A">Enter</kbd> abrir</span><span><kbd data-pad="B">Esc</kbd> fechar</span></p><ul class="facts"></ul></section>
@@ -247,6 +249,10 @@
     </fieldset>
     <fieldset><legend>Idioma</legend>
       <div class="opt"><label for="clang">Idioma</label><select id="clang"><option value="pt" lang="pt-BR">Português</option><option value="en" lang="en">English</option><option value="es" lang="es">Español</option></select></div><p id="lnote"></p>
+    </fieldset>
+    <fieldset><legend>Privacidade</legend>
+      <div class="opt"><label for="cstats">Enviar números anônimos de uso</label><input id="cstats" type="checkbox"></div>
+      <p class="fine">Só na versão do link: tempo de jogo, provas, compras, erros, desempenho, país e tipo de navegador, com um código sorteado. Sem nome, e-mail ou endereço do computador. Serve para melhorar o jogo.</p>
     </fieldset>
     <fieldset><legend>Seu progresso</legend>
       <div class="opt tall"><div class="row"><button id="csave">Salvar cópia</button><button id="copen">Abrir cópia</button><input id="cfile" type="file" accept=".json,application/json" hidden></div></div>

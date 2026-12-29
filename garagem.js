@@ -196,7 +196,8 @@ export function createGarage({ renderer, camera, additive, onSelect, onCity, onR
   }
   $('buy').addEventListener('click', () => {
     if (busy || leaving) return; const { id } = CARS[index];
-    if (shop.hasCar(id) ? shop.buyPart(id, setup) : shop.buyCar(id)) { if (!shop.missing(id, setup)) { kept = setup; store.set('ucg-setup-' + id, kept); } onBuy(); }
+    const part = shop.hasCar(id) && shop.missing(id, setup);
+    if (part ? shop.buyPart(id, setup) : shop.buyCar(id)) { if (!shop.missing(id, setup)) { kept = setup; store.set('ucg-setup-' + id, kept); } onBuy(part ? part.key : `carro:${id}`); }
     document.activeElement?.blur(); render();
   });
 

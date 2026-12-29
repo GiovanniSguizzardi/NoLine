@@ -38,6 +38,7 @@ import { createRace, stepRace, ranking, gap, level as settle, trackOf, pickRival
 import { createRival, stepRival, startDuel, stepDuel, offer, trail, LINES, PURSE, LIMIT, GAP } from './rivais.js';
 import { ESCAPES, HIDE, HOLD, NEED, NICE, WARM, WORTH, createEscapes, createHunt, stepHunt, squad, spotted, reckless, medalOf, purse, ticket } from './policia.js';
 import { createShop, cash, pay, START } from './loja.js';
+import * as numeros from './numeros.js';
 import { ROUGH, fitted } from './acerto.js';
 import { createScenery, additive, district } from './cenario.js';
 import { HIGH, STREETS, ALLEYS, HIGHWAYS, SLOPES, TUNNELS, tilt, nearest, STRIPS, venue, RAMPS, EVENTS, TYPES, typeOf, region, MEDALS, CIRCUITS, EXIT, trackBy, park, createTraffic, stepTraffic, demand, medal, goals, average, stars, isOpen } from './cidade.js';
@@ -131,7 +132,7 @@ const LOOKS = {
 let carBox = null, race = null, flames = [], mine = null;
 let mode = 'garage', event = null, live = [], traffic = null, goal = null; // live = carros em cena agora
 const store = { get(k) { try { return JSON.parse(local.getItem(k)); } catch { return null; } }, set(k, v) { try { local.setItem(k, JSON.stringify(v)); return true; } catch { return false; /* sem armazenamento: vale só nesta sessão */ } } };
-const config = { sound: 1, music: 0.7, quality: 1, auto: true, guide: true, ghost: true, rumble: true, motion: true, blur: true, weather: 'auto', hour: 'auto', lang }; // configurações do menu de pausa
+const config = { sound: 1, music: 0.7, quality: 1, auto: true, guide: true, ghost: true, rumble: true, motion: true, blur: true, stats: numeros.usual, weather: 'auto', hour: 'auto', lang }; // configurações do menu de pausa
 { const raw = store.get('ucg-config'); for (const k in config) if (k !== 'lang' && typeof raw?.[k] === typeof config[k] && (k === 'weather' || k === 'hour' ? raw[k] === 'auto' || Object.hasOwn(k === 'hour' ? HOURS : SKIES, raw[k]) : raw[k] >= 0 && raw[k] <= 1)) config[k] = raw[k]; if (config.quality < 0.5) config.quality = 1; }
 const done = {}; // carreira: evento → medalha (1 a 3)
 { const raw = store.get('ucg-carreira'); for (const e of EVENTS) if ([1, 2, 3].includes(raw?.[e.id])) done[e.id] = raw[e.id]; }
@@ -243,6 +244,7 @@ async function getReady() {
   await garage.upload(maps, f => progress('send', f)); await compiled; hopefuls().forEach(([spec, look]) => loadCar(spec, garage.env).then(l => l.pair(look)).then(p => garage.warm(p, scene)).catch(() => {})); // os rivais da rua também, já que logo aparecem
 }
 async function toCity(at) { // at = evento de onde você volta; sem ele, sai da garagem, de frente para a rua
+  numeros.step('cidade'); $('avisa').hidden = true;
   const many = crowd(); await hire(many);
   Object.assign(world, createWorld(trackOf(trackBy('c122'), mine.spec.id, fitted(mine.setup, '')))); park(world, ...(at ?? EXIT)); if (!at) [world.x, world.z, world.h] = EXIT;
   for (const c of traffic) if (Math.hypot(c.w.x - world.x, c.w.z - world.z) < 25) place(c.w, (c.w.idx + 60) % c.w.track.N, c.offsets[0]), c.w.y = c.w.track.y?.[c.w.idx] ?? 0;
@@ -282,7 +284,7 @@ function flashLights() { // F: pisca o farol. Colado em um rival, é um desafio
 }
 function settleDuel() {
   const { over, gap, clock } = duel, { name } = foe, prize = PURSE[foe.tier - 1], how = clock >= LIMIT ? diz`Acabou o tempo, ${over === 'win' ? diz('com você') : diz`com ${name}`} na frente.` : over === 'win' ? diz`Você abriu ${GAP} metros.` : diz`${name} abriu ${GAP} metros.`;
-  if (over === 'win') { shop.earn(prize); tally.duels++; audio?.win(); rumble(0.4, 0.5, 0.8); } else audio?.beep(); saveGame();
+  if (over === 'win') { shop.earn(prize); tally.duels++; audio?.win(); rumble(0.4, 0.5, 0.8); } else audio?.beep(); saveGame(); numeros.note('duelo', name, over === 'win');
   notice(over === 'win' ? diz('Deixou para trás!') : diz`${name} sumiu na frente`, over === 'win' ? '#ffc53d' : '#ff6b6b', over === 'win' ? diz`Você ganhou ${cash(prize)}` : diz('Não custou nada. Encontre outro rival e tente de novo'), `${how} ${name}: “${LINES[name][over]}”`, 5200); goAway(40);
 }
 function duelHud() {
@@ -325,7 +327,7 @@ function police() { // um passo da física, na cidade
   if (hunt.over && !hunt.told) { hunt.told = true; settleHunt(); }
 }
 function settleHunt() {
-  const { task, over, clock: time } = hunt;
+  const { task, over, clock: time } = hunt; numeros.note('fuga', task?.id ?? 'livre', over === 'free');
   if (over === 'free') {
     const won = purse(hunt), s = task && escapes.done(task, time), prize = won + (s?.paid ?? 0); shop.earn(prize); tally.escapes++; saveGame(); audio?.ding(); rumble(0.4, 0.5, 0.8);
     notice(diz('Você escapou!'), '#5dffa0', diz`Você ganhou ${cash(prize)}`, s ? `${task.name}: ${clock(time)}, ${s.now ? MEDALS[s.now] : diz('fora do tempo')}.${s.now < 3 ? diz` Para ${[diz('o bronze'), diz('a prata'), diz('o ouro')][s.now]}, escape em até ${clock(task.times[s.now])}.` : ''}` : diz`${clock(time)} de fuga, até o nível ${hunt.level}.`, 5200); return endHunt();
@@ -362,7 +364,7 @@ function grid() {
   race = build(event, world); race.rematch = rematch(event);
   [race.player, ...race.cars.slice(0, -1)].forEach((c, i) => Object.assign(actors[i], { w: c.w, input: c.input }));
   enter('race', actors.slice(0, race.cars.length)); if (learning()) say([], 0); else introduce(); if (event.rain) { soak(); forecast.rain = 0.9; forecast.wet = forecast.cover = 1; } beeped = 4; boardIn = 0; awarded = false;
-  if (event === TEST) race.clock = beeped = 0;
+  if (event === TEST) race.clock = beeped = 0; numeros.note('inicio', event === TEST ? 'teste' : event.id ?? 'rapida', 0, mine.spec.id); if (event !== TEST) numeros.step('largou');
   $('last').textContent = $('delta').textContent = '–'; $('delta').className = '';
 }
 // Abertura: a câmera sobe o grid e apresenta cada rival, do último ao primeiro, e termina atrás do seu carro. "Correr de novo" vai direto para a contagem
@@ -749,7 +751,7 @@ function raceHud(dt) {
     note = `${won ? diz`Você ganhou ${cash(won)}. ` : ''}${got > old ? `+${got - old} ${got - old > 1 ? diz('estrelas') : diz('estrela')}. ` : ''}${more ? diz`${more > 1 ? diz`${more} eventos novos abertos` : diz('Evento novo aberto')} na cidade!` : next ? diz`${next.need - stars(done) > 1 ? diz`Faltam ${next.need - stars(done)} estrelas` : diz('Falta 1 estrela')} para o próximo evento.` : ''}`;
   }
   if (race.rematch && got && !crowns.has(event.id)) { crowns.add(event.id); shop.earn(event.prize); if (!demo) store.set('ucg-coroas', [...crowns]); shop.legend = crowns.size === CROWNS.length; note = diz`Coroa ${crowns.size} de ${CROWNS.length}! Você ganhou ${cash(won + event.prize)}. ${shop.legend ? diz('A cidade tem uma lenda: a pintura Ouro da Lenda está na garagem, na aba Pintura.') : ''}`; }
-  tally.races++; if (['race', 'drag'].includes(type) && !pos) tally.wins++; saveGame();
+  tally.races++; if (['race', 'drag'].includes(type) && !pos) tally.wins++; saveGame(); numeros.note('fim', event.id ?? 'rapida', got, mine.spec.id); numeros.step('terminou'); if (got && event.id) numeros.step(event.boss ? 'chefe' : 'medalha');
   if (event.span && race.parts.length) { const mean = [0, 1, 2].map(k => race.parts.reduce((s, p) => s + p[k], 0)), k = mean.indexOf(Math.min(...mean)); if (got < 3) note += diz` ${[diz('Sua freada pode melhorar: freie mais tarde, forte e reto'), diz('Chegue mais perto da faixa por dentro da curva'), diz('Segure um pouco a entrada e acelere mais cedo na saída')][k]}. Enter repete.`; }
   if (race.drag) note += ` ${player.out ? diz('O motor não aguentou: troque antes de o ponteiro chegar ao vermelho.') : diz`${TAKEOFF[player.launch]}. Trocas perfeitas: ${player.shifts.filter(q => q === 'perfect').length} de ${player.shifts.length}.`}`;
   if (tierOf(done) > was) note += diz` Os rivais melhoraram: agora correm no nível ${tierOf(done)} de ${TIERS}, então cuide do seu carro.`;
@@ -965,7 +967,7 @@ addEventListener('resize', () => { if (paused && !$('big').closest('section').hi
 function applyConfig() {
   const smooth = config.quality < 0.5 ? 0 : config.quality < 0.75 ? 2 : 4; for (const t of [composer.renderTarget1, composer.renderTarget2]) if (t.samples !== smooth) { t.samples = smooth; t.dispose(); }
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5) * config.quality); resize(); town.detail?.(config.quality); polish(); audio?.volume(config.sound); syncMusic();
-  for (const id of ['sound', 'music']) { const i = $('c' + id), v = `${Math.round(config[id] * 100)}%`; i.value = config[id]; i.style.setProperty('--v', v); i.nextElementSibling.textContent = v; } $('cguide').checked = config.guide; $('crumble').checked = config.rumble; $('cghost').checked = config.ghost; $('cmotion').checked = config.motion; $('cblur').checked = config.blur; $('cweather').value = config.weather; $('chour').value = config.hour; for (const b of $('cquality').children) b.setAttribute('aria-pressed', b.value ? !config.auto && +b.value === config.quality : config.auto);
+  for (const id of ['sound', 'music']) { const i = $('c' + id), v = `${Math.round(config[id] * 100)}%`; i.value = config[id]; i.style.setProperty('--v', v); i.nextElementSibling.textContent = v; } $('cguide').checked = config.guide; $('crumble').checked = config.rumble; $('cghost').checked = config.ghost; $('cstats').checked = config.stats; $('cmotion').checked = config.motion; $('cblur').checked = config.blur; $('cweather').value = config.weather; $('chour').value = config.hour; for (const b of $('cquality').children) b.setAttribute('aria-pressed', b.value ? !config.auto && +b.value === config.quality : config.auto);
   if (mode === 'city' && traffic.length > crowd()) { traffic.length = crowd(); for (const a of actors.slice(4 + traffic.length)) a.root.visible = false; cast(); } // baixou no meio da rua: o trânsito já diminui
   $('cauto').textContent = config.auto ? diz`Automática (${{ 1: diz('alta'), 0.75: diz('média'), 0.5: diz('baixa') }[config.quality] ?? diz('mínima')})` : diz('Automática');
 }
@@ -980,6 +982,7 @@ if (!demo && store.get('ucg-config')?.lang !== lang) store.set('ucg-config', { .
 const saveConfig = change => { Object.assign(config, change); applyConfig(); if (!demo) store.set('ucg-config', config); };
 $('csound').addEventListener('input', e => saveConfig({ sound: +e.target.value })); $('csound').addEventListener('change', () => audio?.beep()); // um toque para ouvir o volume novo
 $('chour').addEventListener('change', e => saveConfig({ hour: e.target.value })); $('cweather').addEventListener('change', e => saveConfig({ weather: e.target.value })); $('cmusic').addEventListener('input', e => saveConfig({ music: +e.target.value })); $('cguide').addEventListener('change', e => saveConfig({ guide: e.target.checked })); $('cghost').addEventListener('change', e => saveConfig({ ghost: e.target.checked })); $('cmotion').addEventListener('change', e => saveConfig({ motion: e.target.checked })); $('cblur').addEventListener('change', e => saveConfig({ blur: e.target.checked })); $('crumble').addEventListener('change', e => saveConfig({ rumble: e.target.checked }));
+$('cstats').addEventListener('change', e => { saveConfig({ stats: e.target.checked }); numeros.allow(e.target.checked); $('avisa').hidden = true; }); $('avisa').hidden = !numeros.firstTime;
 for (const b of $('cquality').children) b.addEventListener('click', () => saveConfig(b.value ? { quality: +b.value, auto: false } : { quality: 1, auto: true }));
 // Qualidade automática: três segundos seguidos abaixo de 45 quadros por segundo baixam um nível. Só desce; escolher Automática de novo recomeça da alta
 let slow = 0, pace = 1 / 60;
@@ -1062,7 +1065,7 @@ function frame(ms) {
     composer.render(dt); return;
   }
   if (paused) { composer.render(0); return; } // tudo parado: carros, relógio e trânsito
-  keepPace(real); if (cine.on && !flagged && race?.clock > introAt) cine.stop();
+  keepPace(real); numeros.driving(real, Math.abs(world.vx) > 2); if (cine.on && !flagged && race?.clock > introAt) cine.stop();
   const parked = cine.on && !flagged && !parade; if (parked) acc = 0; else acc += dt; // na abertura o relógio da corrida não anda
   while (acc >= DT) { acc -= DT; tick(); }
   const [x, z, h, y] = live.map(a => pose(a, acc / DT, dt))[0];
@@ -1115,7 +1118,7 @@ function frame(ms) {
 }
 if (demo) window.jogo = { get skylight() { return skylight; }, get airborne() { return airborne; }, renderer, cine, ending, crowns, tally, get yards() { return town.yards; }, get people() { return town.people; }, camera, scene, forecast, get weather() { return weather; }, composer, corners, shafts, blur, grade, street, wear, actors, effects, shop, radars, RADARS, radarShot, world, spots, done, comeOut, flashLights, pursue, escapes, get hunt() { return hunt; }, get force() { return force; }, get foe() { return foe; }, get duel() { return duel; }, get crew() { return crew; }, toRace: e => fade(() => toRace(e)), accept, config, get paused() { return paused; }, get goal() { return goal; }, get best() { return best; }, get ghost() { return { on: ghost.visible, at: ghostSpot, opacity: ghostMat.opacity }; }, get race() { return race; }, get traffic() { return traffic; }, get mode() { return mode; } };
 if (demo) window.skip = s => { const every = Math.round(1 / 60 / DT); for (let i = 1; i <= s / DT; i++) { tick(); if (i % every === 0) { live.forEach(a => pose(a, 1, 1 / 60)); effects.update(1 / 60, live, race ? live : [car]); } } snap(); return !race ? { x: world.x, z: world.z } : { clock: race.clock, order: ranking(race).map(c => `${c.name} ${(c.dist / race.N).toFixed(2)} ${c.time?.toFixed(1) ?? ''}`) }; };
-const garage = createGarage({ renderer, camera, additive, buffer: composer.renderTarget1, onShown: () => begin(), onSelect, onSetup, shop, onBuy: () => { audio?.pay(); saveGame(''); }, onFit: () => audio?.fit(), onCity: async c => { await leaveGarage(c); await toCity(); }, onRace: async c => { await leaveGarage(c); await toRace(QUICK); }, onTest: async c => { await leaveGarage(c); await toRace(TEST); } }); view.scene = garage.scene;
-requestAnimationFrame(frame); document.body.classList.remove('boot');
+const garage = createGarage({ renderer, camera, additive, buffer: composer.renderTarget1, onShown: () => begin(), onSelect, onSetup, shop, onBuy: what => { audio?.pay(); saveGame(''); numeros.note('compra', what, 0, car.id); numeros.step('comprou'); }, onFit: () => audio?.fit(), onCity: async c => { await leaveGarage(c); await toCity(); }, onRace: async c => { await leaveGarage(c); await toRace(QUICK); }, onTest: async c => { await leaveGarage(c); await toRace(TEST); } }); view.scene = garage.scene;
+requestAnimationFrame(frame); document.body.classList.remove('boot'); numeros.loaded(() => ({ stars: stars(done), car: car.id, quality: config.quality, pad: padOn || undefined }));
 if (!demo) openTitle();
 const prep = getReady();

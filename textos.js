@@ -847,4 +847,8 @@ export default {
   "Idioma": ["Language", "Idioma"],
   "O jogo reabre no idioma escolhido, sem perder nada.": ["The game reopens in the chosen language, with nothing lost.", "El juego se reabre en el idioma elegido, sin perder nada."],
   "Para trocar o idioma, volte ao menu principal.": ["To change the language, go back to the main menu.", "Para cambiar el idioma, vuelve al menú principal."],
+  "O jogo envia números anônimos de uso, sem nome nem e‑mail. Para desligar, vá em Configurações.": ["The game sends anonymous usage numbers, with no name or email. To turn this off, go to Settings.", "El juego envía números anónimos de uso, sin nombre ni correo. Para desactivarlo, ve a Ajustes."],
+  "Privacidade": ["Privacy", "Privacidad"],
+  "Enviar números anônimos de uso": ["Send anonymous usage numbers", "Enviar números anónimos de uso"],
+  "Só na versão do link: tempo de jogo, provas, compras, erros, desempenho, país e tipo de navegador, com um código sorteado. Sem nome, e-mail ou endereço do computador. Serve para melhorar o jogo.": ["Only in the online version: play time, events, purchases, errors, performance, country and browser type, under a random code. No name, email or computer address. It helps improve the game.", "Solo en la versión del enlace: tiempo de juego, pruebas, compras, errores, rendimiento, país y tipo de navegador, con un código al azar. Sin nombre, correo ni dirección de la computadora. Sirve para mejorar el juego."],
 };
