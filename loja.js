@@ -4,11 +4,11 @@ import { EVENTS, stars } from './cidade.js';
 
 export const START = 2000; // dá para a primeira peça antes da primeira corrida
 export const CAR_PRICES = { // quem anda mais custa mais (conferido em loja.test.mjs)
-  e34: 0, zx: 8000, phoenix: 9000, brisa: 11000, dodge: 14000, azura: 16000, kiri: 19000, nfr: 22000, asti: 24000, thunder: 26000, toyama: 29000, z280: 20000,
-  porsche: 33000, r34: 34000, rd00: 38000, vette: 42000, cheetah84: 50000, cheetah: 58000, saba: 68000, goblin: 80000, vortex: 95000,
+  e34: 0, zx: 8000, phoenix: 9000, brisa: 11000, dodge: 14000, azura: 16000, kiri: 19000, nfr: 22000, asti: 24000, thunder: 26000, toyama: 29000, suzume: 30000, z280: 20000,
+  kaze7: 32000, porsche: 33000, r34: 34000, rd00: 38000, vette: 42000, cheetah84: 50000, ferrao: 54000, cheetah: 58000, saba: 68000, goblin: 80000, vortex: 95000,
 };
 // Estrelas da carreira para o carro ser vendido (são 180 ao todo). Os que não estão aqui já começam à venda; quem já tem o carro não perde
-export const CAR_STARS = { nfr: 16, asti: 19, thunder: 23, toyama: 28, porsche: 33, r34: 38, rd00: 44, vette: 50, cheetah84: 58, cheetah: 66, saba: 76, goblin: 87, vortex: 100 };
+export const CAR_STARS = { nfr: 16, asti: 19, thunder: 23, toyama: 28, suzume: 30, kaze7: 32, porsche: 33, r34: 38, rd00: 44, vette: 50, cheetah84: 58, ferrao: 62, cheetah: 66, saba: 76, goblin: 87, vortex: 100 };
 // Versão → carro de origem: compra-se em cima dele, e as peças valem para os dois
 export const VERSIONS = { z280: 'zx' };
 // Saíram do jogo: quem tinha comprado recebe de volta o que pagou

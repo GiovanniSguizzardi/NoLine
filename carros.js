@@ -18,10 +18,10 @@ export const CARS = [
   { id: 'sedan', factory: '#9f872b', name: 'Sedã', mesh: 'Sedan_Body', color: 'SedanYellow', maps: 'Sedan', wheel: 'Wheel_A', blurb: diz('Forte na reta e estável. Pede entrada mais cedo.') },
   // carros/jogo/<glb>.glb: já convertidos, com cada malha marcada pelo tipo de material (userData.cls)
   { id: 'r34', glb: true, factory: '#0a2f8f', finish: 'metallic', rim: '#8f949b', name: "Raijin '99", wheel: 'r34', blurb: diz('Gruda na saída de curva. Acelere cedo e deixe a tração trabalhar.') },
-  { id: 'dodge', glb: true, factory: '#101114', rim: '#b9bcc2', name: 'Bandido V8', wheel: 'dodge', blurb: diz('Força de sobra, frente pesada. Entre devagar, saia forte.') },
+  { id: 'dodge', glb: true, factory: '#101114', rim: '#b9bcc2', name: 'Bandido V8', wheel: 'dodge', blurb: diz('Força de sobra, frente pesada e traseira solta. Entre devagar, ou deixe a traseira correr com um toque no freio de mão.') },
   // skin: a lataria tem textura própria (sombras, frestas) e máscara de onde vai tinta
   { id: 'punto', glb: true, skin: true, factory: '#e0a01e', rim: '#d5d8dd', name: 'Turbinho', wheel: 'punto', blurb: diz('Pequeno e valente. Entre rápido e deixe o turbo encher na saída.') },
-  { id: 'phoenix', glb: true, factory: '#a3341f', rim: '#c4c8ce', name: 'Phoenix 455', wheel: 'phoenix', blurb: diz('Muscle dos anos 70. Freie cedo, espere apontar e só então acelere.') },
+  { id: 'phoenix', glb: true, factory: '#a3341f', rim: '#c4c8ce', name: 'Phoenix 455', wheel: 'phoenix', blurb: diz('Muscle dos anos 70. Freie cedo e espere apontar, ou jogue a traseira com um toque no freio de mão.') },
   { id: 'porsche', glb: true, factory: '#1c1e22', rim: '#c9ccd1', name: "Kessel Turbo '75", wheel: 'porsche', blurb: diz('Motor atrás, tração de sobra. Acelere cedo e a saída é sua.') },
   { id: 'zx', glb: true, factory: '#7d1620', rim: '#c9a24a', name: "Kaze '79", wheel: 'zx', blurb: diz('Cupê de viagem dos anos 80. Macio e honesto: ótimo para aprender o ponto de freada.') },
   { id: 'z280', glb: true, factory: '#c8500e', rim: '#6f757e', name: 'Kaze S', wheel: 'z280', blurb: diz('Versão preparada do Kaze: leve e de paralama largo. Carregue velocidade no meio da curva.') },
@@ -30,15 +30,18 @@ export const CARS = [
   { id: 'azura', glb: true, skin: true, factory: '#e2c80c', rim: '#c9ccd1', name: 'Azura', wheel: 'azura', blurb: diz('Cupê turbo de rua. Leve de frente: freie cedo, aponte e deixe o turbo encher.') },
   { id: 'kiri', glb: true, factory: '#a3121c', rim: '#c4c8ce', name: "Kiri '86", wheel: 'kiri', blurb: diz('Sedã japonês com alma de esportivo. Suave na entrada, forte na saída.') },
   { id: 'nfr', glb: true, factory: '#c0121a', rim: '#2b2d33', name: "NFR '90", wheel: 'nfr', blurb: diz('Leve e equilibrado. Premia quem leva velocidade para dentro da curva.') },
-  { id: 'thunder', glb: true, factory: '#e8b008', rim: '#54585f', name: "Thunderbolt '96", wheel: 'thunder', blurb: diz('Sedã de rali com tração nas quatro. Aponta e sai puxando.') },
-  { id: 'toyama', glb: true, skin: true, factory: '#1d3fb0', finish: 'metallic', rim: '#c9a24a', name: 'Toyama XR', wheel: 'toyama', blurb: diz('Tração nas quatro e motor boxer. Freie reto e acelere antes de todo mundo.') },
+  { id: 'thunder', glb: true, factory: '#e8b008', rim: '#54585f', name: "Thunderbolt '96", wheel: 'thunder', blurb: diz('Sedã de rali com tração nas quatro. Com um toque no freio de mão ele entra de lado e sai puxando.') },
+  { id: 'toyama', glb: true, skin: true, factory: '#1d3fb0', finish: 'metallic', rim: '#c9a24a', name: 'Toyama XR', wheel: 'toyama', blurb: diz('Tração nas quatro e motor boxer. Freie reto, ou jogue de lado com o freio de mão e acelere antes de todo mundo.') },
   { id: 'cheetah84', glb: true, factory: '#b80f14', rim: '#c4c8ce', name: "Cheetah '84", wheel: 'cheetah84', blurb: diz('Rápido e estável. Aceita correção no meio da curva.') },
   { id: 'cheetah', glb: true, skin: true, factory: '#2d5f8c', finish: 'metallic', rim: '#d5d8dd', name: 'Cheetah GT', wheel: 'cheetah', blurb: diz('Uma cunha com motor V12. Largo e baixo: escolha bem o ponto de entrada.') },
   { id: 'saba', glb: true, factory: '#e0a008', rim: '#3a3d43', name: "Saba V12", wheel: 'saba', blurb: diz('Chega rápido demais em toda curva. Freie reto e no ponto.') },
   { id: 'goblin', glb: true, skin: true, factory: '#1c7a30', finish: 'metallic', rim: '#3a3d43', name: 'V12 Goblin', wheel: 'goblin', blurb: diz('A volta mais rápida da garagem, para quem freia no ponto. Quem freia tarde vira passageiro.') },
   { id: 'brisa', glb: true, factory: '#6fa9bf', rim: '#c4c8ce', name: "Brisa '91", wheel: 'brisa', blurb: diz('Pequeno, leve e com pouco motor. Quase não freie: o tempo está em não perder velocidade na curva.') },
-  { id: 'asti', glb: true, factory: '#9c1218', rim: '#e6e6e2', name: "Asti Stradale '89", wheel: 'asti', blurb: diz('Hatch de rali com tração nas quatro. Freie reto, aponte e acelere antes de todo mundo.') },
+  { id: 'asti', glb: true, factory: '#9c1218', rim: '#e6e6e2', name: "Asti Stradale '89", wheel: 'asti', blurb: diz('Hatch de rali: arranca mais que todos e anda melhor de lado. Um toque no freio de mão virando, e saia da curva com o pé embaixo.') },
   { id: 'rd00', glb: true, factory: '#1b2fa8', finish: 'metallic', rim: '#a9adb4', name: "Roadster '00", wheel: 'rd00', blurb: diz('O mais leve da garagem. Muda de direção num piscar: mire o ápice e confie.') },
+  { id: 'suzume', glb: true, factory: '#e4e7ea', rim: '#c4c8ce', name: "Suzume '00", wheel: 'suzume', blurb: diz('Cupê turbo leve e bem equilibrado. Freie no ponto, aponte cedo e segure o turbo cheio até a saída.') },
+  { id: 'kaze7', glb: true, factory: '#138a93', finish: 'metallic', rim: '#c4c8ce', name: "Kaze '07", wheel: 'kaze7', blurb: diz('O neto do Kaze. Curto, firme e forte em baixa: acelere cedo e deixe o motor puxar.') },
+  { id: 'ferrao', glb: true, factory: '#a3b20c', finish: 'metallic', rim: '#26282d', name: "Ferrão '13", wheel: 'ferrao', blurb: diz('O Arraia feito para a pista: mais leve, mais largo e muito mais bravo. Só acelere tudo com o volante reto.') },
   // reduzido de 1,25 milhão de triângulos, com o brilho copiado da malha cheia
   { id: 'vortex', glb: true, factory: '#a00d14', finish: 'metallic', rim: '#2b2d33', name: 'Vortex', wheel: 'vortex', blurb: diz('Asa grande e muita força. Quanto mais limpo o traçado, mais ele entrega.') },
   // veículos de serviço, só do trânsito: já saem do conversor com pintura e adesivos numa textura só
@@ -47,12 +50,12 @@ export const CARS = [
 
 // Toda roda serve em qualquer carro: a geometria vem do carro de origem ou, se ele não existe mais, só das rodas no pacote
 export const WHEELS = [['e34', 'Barão'], ['r34', 'Raijin'], ['dodge', 'Bandido'], ['phoenix', 'Phoenix'], ['porsche', 'Kessel'], ['zx', 'Kaze'], ['z280', 'Kaze S'], ['vette', 'Arraia'],
-  ['azura', 'Azura'], ['kiri', 'Kiri'], ['nfr', 'NFR'], ['thunder', 'Thunderbolt'], ['toyama', 'Toyama'], ['cheetah84', "Cheetah '84"], ['cheetah', 'Cheetah GT'], ['saba', 'Saba'], ['goblin', 'Goblin'], ['vortex', 'Vortex'], ['brisa', 'Brisa'], ['asti', 'Asti'], ['rd00', 'Roadster'],
+  ['azura', 'Azura'], ['kiri', 'Kiri'], ['nfr', 'NFR'], ['thunder', 'Thunderbolt'], ['toyama', 'Toyama'], ['cheetah84', "Cheetah '84"], ['cheetah', 'Cheetah GT'], ['saba', 'Saba'], ['goblin', 'Goblin'], ['vortex', 'Vortex'], ['brisa', 'Brisa'], ['asti', 'Asti'], ['rd00', 'Roadster'], ['suzume', 'Suzume'], ['kaze7', "Kaze '07"], ['ferrao', 'Ferrão'],
   // só o aro (carros/jogo/aro_<nome>.glb): o pneu vem de pneus.glb e muda com a melhoria de pneus
   ...Object.entries({ duplos: diz('Raios gêmeos'), oito: diz('Oito raios'), seis: diz('Seis fundos'), seis2: diz('Seis rasos'), vazada: diz('Estrela vazada'), renda: diz('Renda'), flor: diz('Pétalas'), turbina: diz('Turbina'), turbo: diz('Turbo'), ovais: diz('Oito ovais'), fendas: diz('Fendas'), furos: diz('Aço raso'), furos2: diz('Aço fundo') }).map(([id, n]) => ['aro_' + id, n])];
 const TREAD = { none: ['semi', 'fabrica'], s1: ['rua', 'prata'], s2: ['esporte', 'branco'], s3: ['semi', 'ouro'] }; // por opção: modelo em pneus.glb e lateral em pneu_<nome>.webp. Nenhum careca: o slick do pacote ficou de fora
 // Carros cujo pneu de fábrica não tem sulco: já saem com o primeiro modelo. Os outros guardam o deles até a primeira melhoria
-const BALD = ['r34', 'punto', 'phoenix', 'porsche', 'zx', 'z280', 'azura', 'kiri', 'nfr', 'thunder', 'toyama', 'cheetah84', 'cheetah', 'saba', 'goblin', 'vortex', 'brisa', 'asti', 'rd00'];
+const BALD = ['r34', 'punto', 'phoenix', 'porsche', 'zx', 'z280', 'azura', 'kiri', 'nfr', 'thunder', 'toyama', 'cheetah84', 'cheetah', 'saba', 'goblin', 'vortex', 'brisa', 'asti', 'rd00', 'suzume', 'kaze7', 'ferrao'];
 export const stock = spec => ({ paint: null, wheels: spec.wheel, rim: '', wing: 'none', hood: 'none', kit: 'none', drop: 'none', neon: '#7a2cff', engine: 'none', gearbox: 'none', diff: 'none', tires: 'none', weight: 'none', aero: 'none', nitro: 'none', brakes: 'none', trim: {} });
 
 let pack;

@@ -10,7 +10,7 @@ export const SKIES = {
   temporal: { name: 'Temporal', rain: 1, mist: 0.5, cover: 1, storm: true, next: ['garoa'], stay: [90, 170] },
   neblina: { name: 'Neblina', rain: 0, mist: 1, cover: 0.7, next: ['limpo', 'limpo', 'garoa'], stay: [100, 170] },
 };
-const MISTY = { Serra: 1, Orla: 0.95, Porto: 0.8, 'Via Expressa': 0.8 }; // a neblina pesa mais no morro e na água
+const MISTY = { Serra: 1, Orla: 0.95, Porto: 0.8, 'Via Expressa': 0.8, Autódromo: 0.8 }; // a neblina pesa mais no morro e na água
 // A noite passa em quatro partes e recomeça; não existe dia claro. stay = segundos; at = o instante mais bonito, usado quando o menu fixa um horário
 export const HOURS = { tarde: { name: 'Pôr do sol', stay: 240, at: 0.2 }, noite: { name: 'Noite', stay: 420, at: 1.4 }, madrugada: { name: 'Madrugada', stay: 300, at: 2.5 }, manha: { name: 'Amanhecer', stay: 240, at: 3.62 } };
 export const SUNS = { dusk: [0.62, -0.785], dawn: [-0.9, 0.436] }; // para que lado [x, z]: o sol se põe no mar e nasce atrás da cidade

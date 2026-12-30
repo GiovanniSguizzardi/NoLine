@@ -23,7 +23,7 @@ function road(pts, k = 1) {
 }
 const loop = id => { const p = trackBy(id).pts; return [...p, p[0]]; }, ends = [];
 for (const s of STREETS) ends.push(...road([[s[0], s[1]], [s[2], s[3]]]));
-for (const id of ['c122', 'serra', 'orla', 'historico', 'industrial', 'chinatown']) ends.push(...road(loop(id)));
+for (const id of ['c122', 'serra', 'orla', 'historico', 'industrial', 'chinatown', 'autodromo']) ends.push(...road(loop(id)));
 ends.push(...road(loop('via'), 0.8), ...road([[-200, HOME[1]], HOME]));
 for (const id in HIGHWAYS) { const t = HIGHWAYS[id].track, p = t.pts.map((q, i) => [...q, t.y[i]]); ends.push(...road([...p, p[0]], 0.8)); }
 for (const r of RAMPS) ends.push(...road(r)); for (const r of SLOPES) ends.push(...road(r.pts.map((p, i) => [...p, r.y[i]])));

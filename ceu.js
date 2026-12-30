@@ -61,7 +61,7 @@ export function createSky(scene) {
           col += flash * vec3(0.17, 0.18, 0.32) * (0.25 + 1.3 * n * c) * (0.35 + exp(-side * side * 1.5));
           col += flash * flash * vec3(1.6, 1.7, 2.4) * exp(-abs(side - bend) * 260.0) * (1.0 - smoothstep(0.3, 0.42, e)) * (1.0 - 0.7 * mist);
         }
-        vec2 far1 = texture2D(far, vec2(a, e / 0.2)).rg * step(e, 0.2) * step(0.0, v.y);
+        vec2 far1 = texture2D(far, vec2(a, e / 0.2)).rg * step(e, 0.2) * vec2(smoothstep(-0.16, -0.03, v.y), step(0.0, v.y)); // de cima da Serra se vê abaixo do horizonte: a silhueta desce até a neblina em vez de flutuar
         col = mix(col, mix(haze, vec3(0.004, 0.005, 0.014), 0.45 + 0.5 * far1.r), smoothstep(0.1, 0.3, far1.r) * 0.92 * (1.0 - 0.95 * mist));
         col += far1.g * vec3(0.30, 0.20, 0.11) * (1.0 - 0.9 * mist) * (1.0 - 0.5 * late);
         if (bare > 0.5) col = min(col, vec3(1.2)); // na foto que ilumina, o disco do sol e o raio não entram: a luz direta já é deles

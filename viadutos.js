@@ -5,17 +5,19 @@ import { TRACK } from './sim.js';
 import { HIGHWAYS, SLOPES, TUNNELS, curbs, edge, nearest } from './cidade.js';
 
 const W = TRACK.wall, GLOW = { leste: [0.25, 1.5, 2.1], oeste: [2.2, 0.45, 1.25] };
-const NAMES = ['TÚNEL DA ENSEADA', 'TÚNEL DO LESTE', 'TÚNEL DO POENTE', 'TÚNEL DA MATA', 'TÚNEL DO VALE', 'TÚNEL DA SERRA'];
+const NAMES = ['TÚNEL DA ENSEADA', 'TÚNEL DO LESTE', 'TÚNEL DO POENTE', 'TÚNEL DA MATA', 'TÚNEL DO VALE', 'TÚNEL DA SERRA', 'TÚNEL DO MIRANTE', 'TÚNEL DA NEBLINA'];
 // Cada rodovia e cada rampa no mesmo formato das ruas de cenario.js, com a altura de cada ponto em y
 export const skyways = [...Object.entries(HIGHWAYS).map(([id, { track: t }]) => ({ id, n: t.N, pts: [...t.pts, t.pts[0]], y: [...t.y, t.y[0]], nor: i => t.nor[i % t.N], tan: i => t.tan[i % t.N], ds: t.ds })),
   ...SLOPES.map(({ id, pts, y }) => { const tan = i => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; }; return { id, ramp: true, n: pts.length - 1, pts, y, tan, nor: i => { const t = tan(i); return [t[1], -t[0]]; }, ds: 6 }; })];
 // Montanha de cada túnel: s = metros a partir da entrada, o = metros para o lado
-const FLANK = 70, REACH = 120, smooth = f => (f = Math.min(1, Math.max(0, f))) * f * (3 - 2 * f);
+const smooth = f => (f = Math.min(1, Math.max(0, f))) * f * (3 - 2 * f);
+const SMALL = [[60, 95, 17], [42, 62, 12]]; // [comprimento das pontas, até onde vai para os lados, altura] dos dois da Serra: entre as curvas não cabe montanha larga
 export const tunnels = TUNNELS.map(({ track: t, from, n }, k) => {
+  const [FLANK, REACH, HIGHEST] = SMALL[k - 6] ?? [70, 120, 17.5];
   const L = n * t.ds, i = s => ((from + s / t.ds) % t.N + t.N) % t.N, w = t.wall, y = s => { const f = i(s), a = Math.floor(f); return t.y ? t.y[a] + (t.y[(a + 1) % t.N] - t.y[a]) * (f - a) : 0; };
   const at = (s, o) => { const f = i(s), a = Math.floor(f), b = (a + 1) % t.N, q = f - a, m = c => t.pts[a][c] + (t.pts[b][c] - t.pts[a][c]) * q + (t.nor[a][c] + (t.nor[b][c] - t.nor[a][c]) * q) * o; return [m(0), m(1)]; };
-  const tall = (s, o) => { const [x, z] = at(s, o), k = smooth(s < 0 ? 1 + s / FLANK : s > L ? 1 - (s - L) / FLANK : 1) * (0.5 + 0.5 * Math.cos(Math.PI * Math.min(1, Math.abs(o) / REACH))); return (y(Math.min(L, Math.max(0, s))) + 17.5 + 15 * Math.sin(Math.PI * Math.min(1, Math.max(0, s / L))) + 3.5 * Math.sin(x * 0.06) * Math.cos(z * 0.05)) * k - 2 * (1 - k); };
-  return { name: NAMES[k], L, w, y, at, tall, cut: w + 2.6, roof: w > W ? 9.6 : 7.4, pts: Array.from({ length: n + 1 }, (_, q) => t.pts[(from + q) % t.N]) };
+  const tall = (s, o) => { const [x, z] = at(s, o), k = smooth(s < 0 ? 1 + s / FLANK : s > L ? 1 - (s - L) / FLANK : 1) * (0.5 + 0.5 * Math.cos(Math.PI * Math.min(1, Math.abs(o) / REACH))); return (y(Math.min(L, Math.max(0, s))) + HIGHEST + (HIGHEST - 2.5) * Math.sin(Math.PI * Math.min(1, Math.max(0, s / L))) + 3.5 * Math.sin(x * 0.06) * Math.cos(z * 0.05)) * k - 2 * (1 - k); };
+  return { FLANK, REACH, name: NAMES[k], L, w, y, at, tall, cut: w + 2.6, roof: w > W ? 9.6 : 7.4, pts: Array.from({ length: n + 1 }, (_, q) => t.pts[(from + q) % t.N]) };
 });
 // Dentro de algum túnel, ou na boca dele?
 export const covered = (x, z, more = 0) => tunnels.some(t => t.pts.some(p => Math.hypot(p[0] - x, p[1] - z) < t.w + 4 + more));
@@ -69,6 +71,7 @@ export function createHighways({ add, basic, additive, canvasTex, asphalt, marks
     const l = g.createLinearGradient(0, 0, w, 0); l.addColorStop(0, 'rgba(0,0,0,.5)'); l.addColorStop(0.5, 'rgba(0,0,0,0)'); l.addColorStop(1, 'rgba(0,0,0,.5)'); g.fillStyle = l; g.fillRect(0, 0, w, h); const d = g.createLinearGradient(0, 0, 0, h); d.addColorStop(0, 'rgba(255,170,80,.25)'); d.addColorStop(0.45, 'rgba(255,190,120,.12)'); d.addColorStop(1, 'rgba(0,0,0,.35)'); g.fillStyle = d; g.fillRect(0, 0, w, h); });
   const inside = { p: [], u: [] }, bulbs = [], pools = [], face = [], ribs = [];
   for (const T of tunnels) {
+    const { FLANK, REACH } = T;
     const at = (s, o, h) => { const [x, z] = T.at(s, o); return [x, h, z]; }, R = T.w + 0.55, side = T.roof * 0.52, arch = [...[0, side].map(h => [R, h]), ...Array.from({ length: 9 }, (_, k) => { const a = (k + 1) / 9 * Math.PI / 2; return [R * Math.cos(a) ** 0.72, side + (T.roof - side) * Math.sin(a)]; })]; arch.at(-1)[0] = 0;
     const len = [0]; arch.forEach((p, k) => k && len.push(len[k - 1] + Math.hypot(p[0] - arch[k - 1][0], p[1] - arch[k - 1][1])));
     const step = T.L / Math.round(T.L / 6), S = Array.from({ length: Math.round(T.L / 6) + 1 }, (_, k) => k * step);

@@ -9,6 +9,7 @@ import { NPC } from './sim.js';
 import { DIALS, PLACES, STEPS, readTrim } from './acerto.js';
 import { wear } from './reflexo.js';
 import { local } from './perfis.js';
+import { GREEN, AMBER, BRICK, plate, disc } from './boxe9.js';
 const CARS = ALL.filter(c => !NPC.includes(c.id)), LIST = CARS.filter(c => !VERSIONS[c.id]).sort((a, b) => CAR_PRICES[a.id] - CAR_PRICES[b.id]); // LIST = um por carro, sem as versões, do mais barato ao mais caro
 const rootOf = c => VERSIONS[c.id] ?? c.id, at = id => CARS.findIndex(c => c.id === id);
 
@@ -54,13 +55,14 @@ function room(additive) {
   const speckle = (g, w, h, n, a) => { for (let i = 0; i < n; i++) { const v = Math.random() * 255; g.fillStyle = `rgba(${v},${v},${v},${a})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } };
 
   const brick = tex(256, 256, 14, 2, g => {
-    g.fillStyle = '#23242a'; g.fillRect(0, 0, 256, 256);
-    for (let y = 0; y < 16; y++) for (let x = -1; x < 5; x++) { const v = 58 + Math.random() * 22; g.fillStyle = `rgb(${v + 6},${v},${v - 2})`; g.fillRect(x * 64 + (y % 2) * 32 + 1, y * 16 + 1, 62, 14); }
+    g.fillStyle = '#4a4232'; g.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 16; y++) for (let x = -1; x < 5; x++) { const v = 112 + Math.random() * 20, bare = Math.random() < 0.05; g.fillStyle = bare ? `rgb(${v - 10},${v - 58},${v - 70})` : `rgb(${v + 10},${v},${v - 26})`; // tinta creme, com um tijolo à mostra aqui e ali
+      g.fillRect(x * 64 + (y % 2) * 32 + 1, y * 16 + 1, 62, 14); }
     speckle(g, 256, 256, 1500, 0.05);
   });
   for (const s of [1, -1]) {
     add(new THREE.PlaneGeometry(56, 5.4).rotateY(-s * Math.PI / 2).translate(s * 8, 2.7, 0), std({ map: brick }));
-    add([box(0.06, 0.9, 56, s * 7.95, 0.45, 0)], std({ color: 0x14161d, roughness: 0.5 }));
+    add([box(0.06, 1.5, 56, s * 7.95, 0.75, 0)], std({ color: GREEN, roughness: 0.45 })); add([box(0.07, 0.07, 56, s * 7.95, 1.52, 0)], std({ color: AMBER, roughness: 0.5 }));
   }
   add(new THREE.PlaneGeometry(16, 56).rotateX(Math.PI / 2).translate(0, 5.4, 0), std({ color: 0x16171c }));
   const beams = [], pillars = [];
@@ -87,8 +89,17 @@ function room(additive) {
     const H = Math.round(1024 * h / w); g.font = `italic bold ${H * 0.62}px Bahnschrift, Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = color; g.shadowBlur = 40;
     g.strokeStyle = color; g.lineWidth = 9; g.strokeText(text, 512, H / 2, 960); g.shadowBlur = 0; g.strokeStyle = '#fff'; g.lineWidth = 3; g.strokeText(text, 512, H / 2, 960);
   }) }));
-  sign('GARAGEM 122', '#ff2f8e', 5.6, 1.1, -7.9, 3.4, 0.4, Math.PI / 2); sign('TURBINADOS', '#18b8ff', 4.4, 0.9, 7.9, 3.9, 2.4, -Math.PI / 2);
-  sign('24H', '#ffb52e', 1.6, 0.8, -7.9, 3.2, -6.4, Math.PI / 2);
+  sign('BOXE 9', '#ff9d2e', 5, 1.3, -7.9, 3.7, 0.4, Math.PI / 2); sign('ABERTO', '#3dffb0', 1.9, 0.6, -7.9, 3.2, -6.4, Math.PI / 2);
+  // Coisas da oficina de Felix: a placa antiga, o disco do 9, painel de ferramentas, quadro de recados, relógio e a cafeteira do Graxa
+  const hang = (w, h, px, x, y, z, ry, draw, geo = new THREE.PlaneGeometry(w, h)) => add(geo.rotateY(ry).translate(x, y, z), std({ roughness: 0.7, map: tex(px, Math.round(px * h / w), 1, 1, g => draw(g, px, Math.round(px * h / w))) })), L = Math.PI / 2;
+  hang(5.2, 1.3, 1024, 7.9, 3.7, 3.4, -L, (g, w, h) => plate(g, w, h)); hang(1.7, 1.7, 512, 7.88, 3.7, -0.2, -L, (g, w) => disc(g, w), new THREE.CircleGeometry(0.85, 40));
+  hang(2.5, 1.1, 640, -7.9, 2.2, 2.2, L, (g, w, h) => { g.fillStyle = '#7a5532'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(0,0,0,.35)'; for (let x = 16; x < w; x += 22) for (let y = 16; y < h; y += 22) g.fillRect(x, y, 3, 3);
+    for (let i = 0; i < 9; i++) { const x = 34 + i * 40, l = 190 - i * 14; g.strokeStyle = '#cfd4dc'; g.lineWidth = 11; g.beginPath(); g.moveTo(x, 50); g.lineTo(x, 50 + l); g.stroke(); for (const y of [44, 56 + l]) { g.lineWidth = 9; g.beginPath(); g.arc(x, y, 12, 0, 7); g.stroke(); } } // chaves, da maior para a menor
+    for (let i = 0; i < 5; i++) { const x = 420 + i * 44; g.fillStyle = [BRICK, AMBER, BRICK, GREEN, AMBER][i]; g.fillRect(x, 40, 20, 74); g.fillStyle = '#cfd4dc'; g.fillRect(x + 7, 114, 6, 104 - i * 12); } });
+  hang(1.6, 1.1, 512, -7.9, 2.25, -3.4, L, (g, w, h) => { g.fillStyle = '#5a3a20'; g.fillRect(0, 0, w, h); g.fillStyle = '#b08a58'; g.fillRect(16, 16, w - 32, h - 32);
+    for (const [x, y, a, c, W, H] of [[50, 50, -0.06, '#efe6cf', 90, 118], [180, 40, 0.05, '#f2d77a', 80, 80], [300, 56, -0.03, '#efe6cf', 130, 96], [70, 200, 0.04, '#d8e4e0', 120, 90], [240, 176, -0.05, '#efe6cf', 86, 122], [370, 190, 0.07, '#e8a59a', 80, 80]]) { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = c; g.fillRect(0, 0, W, H); g.fillStyle = 'rgba(40,34,30,.55)'; for (let k = 18; k < H - 10; k += 14) g.fillRect(10, k, (W - 20) * (0.5 + 0.5 * Math.random()), 3); g.fillStyle = BRICK; g.beginPath(); g.arc(W / 2, 6, 6, 0, 7); g.fill(); g.restore(); } });
+  hang(0.9, 0.9, 256, -7.88, 3.5, 4.8, L, (g, w) => { g.translate(w / 2, w / 2); g.fillStyle = GREEN; g.fillRect(-w / 2, -w / 2, w, w); g.fillStyle = '#efe6cf'; g.beginPath(); g.arc(0, 0, w * 0.43, 0, 7); g.fill(); g.strokeStyle = '#2a2420'; for (let k = 0; k < 12; k++) { g.lineWidth = k % 3 ? 4 : 9; g.beginPath(); g.moveTo(0, -w * 0.4); g.lineTo(0, -w * 0.33); g.stroke(); g.rotate(Math.PI / 6); } for (const [a, l, t] of [[-1.05, 0.22, 11], [1.05, 0.32, 7]]) { g.save(); g.rotate(a); g.lineWidth = t; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -w * l); g.stroke(); g.restore(); } }, new THREE.CircleGeometry(0.45, 32));
+  add([box(0.34, 0.42, 0.3, -7.45, 1.27, 1.2), box(0.3, 0.06, 0.28, -7.2, 1.09, 1.2)], std({ color: BRICK, roughness: 0.4 })); add([cyl(0.09, 0.17, -7.15, 1.2, 1.2), cyl(0.045, 0.1, -7.05, 1.11, 1.55), cyl(0.045, 0.1, -7.15, 1.11, 1.72)], std({ color: 0xefe6cf, roughness: 0.4 }));
 
   // Piso polido: translúcido sobre a garagem espelhada
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 56).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ roughness: 0.32, metalness: 0.1, transparent: true, opacity: 0.86, map: tex(1024, 1024, 2, 7, g => {
@@ -105,7 +116,7 @@ function room(additive) {
   key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 6; key.shadow.bias = -0.0006; key.shadow.normalBias = 0.02; key.shadow.camera.near = 1; key.shadow.camera.far = 12;
   scene.add(key, key.target);
   const back = new THREE.SpotLight(0xcfe0ff, 55, 22, 0.9, 0.8, 1.8); back.position.set(-2, 5, -3.6); scene.add(back, back.target);
-  for (const [c, x, y, z, i] of [[0xff2f8e, -6.6, 3.2, 0.4, 22], [0x18b8ff, 6.6, 3.4, 2.4, 18], [0xfff0dd, -4.5, 3.6, -8, 25], [0xfff0dd, 4.5, 3.6, 8, 25]]) { const l = new THREE.PointLight(c, i, 14, 1.8); l.position.set(x, y, z); scene.add(l); }
+  for (const [c, x, y, z, i] of [[0xff9a3c, -6.4, 3.3, 0.4, 22], [0xffdca8, 6.2, 3.4, 1.2, 14], [0x3dffb0, -6.8, 3, -6.4, 7], [0xfff0dd, -4.5, 3.6, -8, 25], [0xfff0dd, 4.5, 3.6, 8, 25]]) { const l = new THREE.PointLight(c, i, 14, 1.8); l.position.set(x, y, z); scene.add(l); }
   const neon = new THREE.Mesh(new THREE.PlaneGeometry(3.7, 6.3).rotateX(-Math.PI / 2), additive(0x7a2cff, 0.8)); neon.position.y = 0.02; neon.renderOrder = 3; scene.add(neon);
   return { scene, mirror, neon };
 }

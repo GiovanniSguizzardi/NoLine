@@ -73,6 +73,14 @@ export function plan(r, foe, marks, chase) {
   }
 }
 
+// Por onde seguir o rival: o rastro dele a partir do jogador e, depois dele, os próximos far metros que ele já decidiu. known = o jogador está no rastro; fora dele, o caminho pelas ruas
+export function chasePath(r, me, far = 200) {
+  const { w } = r, { pts } = w.track, m = r.trail; let k = -1, low = 16;
+  for (let i = m.length - 1; i >= 0; i--) { const d = Math.hypot(m[i][0] - me.x, m[i][1] - me.z); if (d < low && Math.abs(m[i][2] - me.y) < 3) { low = d; k = i; } else if (k >= 0) break; } // a passagem mais recente
+  let y = w.y; const past = k >= 0 ? m.slice(k) : route(tree(w.x, w.z, w.y, 1200), me.x, me.z, me.y)?.pts ?? [], next = pts.slice(w.idx, w.idx + Math.ceil(far / STEP)).map(p => [...p, y = nearest(...p, false, y).y ?? y]);
+  return { pts: [[me.x, me.z, me.y], ...past, ...next], known: k >= 0 };
+}
+
 // Desvia de quem está à frente, mexendo em r.shift, e devolve o teto de velocidade. wish = lado preferido; o.block = carro atravessado na rua
 export function weave(r, others, base, wish = 0) {
   const { w } = r, t = w.track, sn = Math.sin(w.h), cs = Math.cos(w.h); let cap = Infinity; const seen = [];

@@ -10,6 +10,7 @@ export const BEDS = {
   'Centro Histórico': { crowd: 1, night: 0.22, echo: 0.5, posts: 0.9, shots: ['bell', 'bell', 'dog'] },
   Chinatown: { market: 1, neon: 0.6, city: 0.3, echo: 0.62, posts: 1, shots: ['talk', 'talk', 'steam', 'siren'] },
   'Zona Industrial': { machine: 0.55, echo: 0.48, posts: 0.8, shots: ['clank', 'steam', 'dog'] },
+  Autódromo: { night: 0.7, leaves: 0.4, rush: 0.2, echo: 0.2, posts: 0.4, shots: ['owl', 'dog'] },
   'Via Expressa': { rush: 1, echo: 0.16, posts: 0.7, shots: [] },
 };
 // Cada fundo: [arquivo, volume]. Cada som solto: [arquivos, volume, eco da rua]

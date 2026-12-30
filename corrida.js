@@ -1,6 +1,6 @@
 // Corrida (sem gráficos): grid, rivais, ultrapassagem, contato entre carros, posição e chegada.
 import { diz } from './idioma.js';
-import { DT, TUNES, NPC, STAGES, upgrade, wet, clamp, withCar, speedProfile, createWorld, place, step, autopilot } from './sim.js';
+import { DT, TUNES, NPC, STAGES, upgrade, wet, clamp, withCar, speedProfile, createWorld, place, step, autopilot, hurt } from './sim.js';
 
 export const LAPS = 3, COUNTDOWN = 3;
 // ---------- NÍVEL DOS RIVAIS ----------
@@ -141,7 +141,8 @@ export function collide({ cars }) {
     const push = (w, V, k, car) => { // car = em quem bateu; mine = quanto deste carro ia contra o outro: é de quem é a culpa; was = velocidade antes da batida
       const X = V[0] + nx * k, Z = V[1] + nz * k;
       w.vx = X * Math.sin(w.h) + Z * Math.cos(w.h); w.vy = X * Math.cos(w.h) - Z * Math.sin(w.h);
-      const n = k < 0 ? [nx, nz] : [-nx, -nz]; if (into > 1.5) w.events.push({ type: 'hit', force: into, n, car, mine: V[0] * n[0] + V[1] * n[1], was: Math.hypot(...V) });
+      const n = k < 0 ? [nx, nz] : [-nx, -nz]; const mine = V[0] * n[0] + V[1] * n[1], daze = hurt(w, Math.min(into, mine)); // só paga quem foi para cima: levar batida não custa
+      if (into > 1.5) w.events.push({ type: 'hit', force: into, n, car, mine, was: Math.hypot(...V), daze });
     };
     push(a, A, -1.15 * into * mb / sum, b); push(b, B, 1.15 * into * ma / sum, a);
   }
@@ -161,7 +162,7 @@ export function stepRace(race, input) {
     step(w, autopilot(w, w.track.line, race.easy)); race.player.dist += wrap(w.s - s, race.N); Object.assign(w, { corner: null, lapOn: false, streak: 0, nitro: 0.3 }); w.events.length = 0; return;
   }
   for (const c of race.cars) {
-    if (c.player && c.time === null) Object.assign(c.input, input); else { drive(race, c); c.input.nitro = c.input.handbrake = false; }
+    if (c.player && c.time === null) Object.assign(c.input, input); else { drive(race, c); c.input.nitro = c.input.handbrake = false; if (c.player) c.input.pull = 1; }
     const s = c.w.s, seen = c.w.events.length;
     step(c.w, c.input);
     if (c.player && c.time === null) for (const e of c.w.events.slice(seen)) { // melhor volta e notas valem até a bandeirada

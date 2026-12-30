@@ -8,7 +8,7 @@
 <title>NoLine</title>
 <meta name="description" content="Corridas de rua à noite, no navegador. Freada, traçado e saída de curva valem mais que tudo. 20 cars, 9 bosses, free, no install.">
 <meta property="og:type" content="website"><meta property="og:site_name" content="NoLine"><meta property="og:title" content="NoLine: corridas de rua à noite">
-<meta property="og:description" content="Jogo grátis de corrida que abre no navegador do computador: 20 carros, 9 chefes e uma cidade inteira. Português, English, Español.">
+<meta property="og:description" content="Jogo grátis de corrida que abre no navegador do computador: 23 carros, 9 chefes e uma cidade inteira. Português, English, Español.">
 <meta property="og:url" content="https://giovannisguizzardi.github.io/NoLine/"><meta property="og:image" content="https://giovannisguizzardi.github.io/NoLine/capa.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="NoLine">
 <meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#080a13">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23080a13'/%3E%3Cpath d='M8 26L11 6L20 26L23 6' fill='none' stroke='%23ffc53d' stroke-width='4' stroke-linejoin='round'/%3E%3C/svg%3E">
@@ -27,7 +27,7 @@
   #map { left: 20px; bottom: 20px; width: 230px; height: 230px }
   #dash { right: 24px; bottom: 20px; width: 250px; text-align: right }
   #speed { font-size: 84px; line-height: .85; font-style: italic }
-  #gear { color: #ffc53d; font-size: 34px; margin-right: 12px }
+  #gear { color: #ffc53d; font-size: 34px; margin-right: 12px } #gear.up { color: #5dffa0 } #gear.cut { color: #ff4d5e }
   .bar { height: 9px; background: #0009; border: 1px solid #fff3; margin-top: 7px }
   .bar i { display: block; height: 100%; width: 100%; transform-origin: left; background: #e8ecff }
   #nitro i { background: #35c8ff }
@@ -53,6 +53,7 @@
   .city :is(#times, #race, #score, #corner), body:not(.city) :is(#city, #prompt, #shot, #duel) { display: none } .city #talk { bottom: 168px }
   #dflash { color: #ffc53d } #dflash[hidden], #duel[hidden], body:has(#duel:not([hidden])) #gps { display: none }
   #duel { top: 20px; left: 50%; translate: -50%; width: min(40vw, 560px); padding: 10px 22px 12px; background: #05060cd8; border-left: 6px solid var(--c); display: grid; grid-template-columns: 1fr auto; align-items: baseline } #dname { grid-column: 1 / 3; font-size: 18px; color: var(--c) } #dgap { font-size: 40px; font-style: italic; line-height: 1.1 } #dtime { font-size: 30px; font-variant-numeric: tabular-nums }
+  #foetag { left: 0; top: 0; width: 0; height: 0; display: grid; grid-template-columns: 0; align-content: end; white-space: nowrap; line-height: 1.1 } #foetag[hidden], body:not(.city) #foetag { display: none } #foetag > * { grid-column: 1; justify-self: center } #foetag b, #foetag span { background: #05060cd8; padding: 2px 10px } #foetag b { grid-row: 1; color: var(--c); font-size: 19px; font-style: italic } #foetag span { grid-row: 2; font-size: 17px; font-variant-numeric: tabular-nums } #foetag i { grid-row: 3; margin-top: 4px; border: 9px solid transparent; border-top: 0; border-bottom: 15px solid var(--c); filter: drop-shadow(0 0 2px #000) } #foetag.off i { border-width: 0 13px 24px }
   .tug { grid-column: 1 / 3; position: relative; height: 10px; margin: 6px 0; background: #ffffff26; overflow: hidden } .tug::after { content: ''; position: absolute; left: calc(50% - 1px); top: 0; width: 2px; height: 100%; background: #fff } #dbar { position: absolute; left: 50%; top: 0; width: 50%; height: 100% } #drule { grid-column: 1 / 3; margin: 0; font-size: 16px; color: #cfd6ea }
   /* Fundo discreto atrás dos textos: sem ele os letreiros de neon apagam as letras. Some para o lado de dentro da tela */
   :is(#city, #times, #race, #score, #dash, #corner, #shot)::before { content: ''; position: absolute; z-index: -1; inset: -12px -44px -12px -24px; background: linear-gradient(90deg, #060810d0 62%, #06081000) } :is(#score, #dash)::before { inset: -12px -24px -12px -60px; background: linear-gradient(270deg, #060810c8 62%, #06081000) } :is(#corner, #shot)::before { inset: -14px -70px; background: linear-gradient(90deg, #06081000, #060810d0 22% 78%, #06081000) }
@@ -159,6 +160,7 @@
   <div id="gps"><i id="arrow"></i><span><span id="target"></span> <b id="dist"></b><br><em id="aim"></em><small><span data-pad="↓">J</span> missões, <span data-pad="→">T</span> troca o destino, <span data-pad="↑">M</span> mapa</small></span></div>
 </div>
 <div class="hud" id="prompt" hidden aria-live="polite"><b id="pname"></b><span id="pinfo"></span><div id="pkey"><span data-pad="X">Enter</span> para entrar</div><div id="dflash" hidden><span data-pad="RB">F</span> pisca o farol e desafia</div></div>
+<div class="hud" id="foetag" hidden><i></i><b></b><span></span></div>
 <div class="hud" id="duel" hidden><small id="dname"></small><b id="dgap"></b><span id="dtime"></span><div class="tug"><i id="dbar"></i></div><p id="drule"></p></div>
 <div class="hud" id="talk" hidden aria-live="polite"></div>
 <div class="hud" id="score"><b id="points">0</b><div id="streak"></div></div>
@@ -180,7 +182,7 @@
 <div id="radio" role="group" aria-label="Música da garagem"><button id="tplay" aria-label="Tocar ou pausar a música"></button><span id="tname" aria-live="polite">House · iep.</span><span id="teq" aria-hidden="true"><b></b><b></b><b></b><b></b></span><button id="tnext" aria-label="Próxima música"></button></div>
 <div id="garage">
   <header>
-    <small>Garagem</small>
+    <small>Boxe 9</small>
     <div id="pick"><button id="prev" aria-label="Carro anterior">‹</button><b id="carname" aria-live="polite"></b><button id="next" aria-label="Próximo carro">›</button></div>
     <p id="blurb"></p>
   </header>
@@ -205,12 +207,14 @@
           <dt>Arrastar</dt><dd data-only="garage">girar a câmera da garagem</dd>
           <dt>W A S D ou setas</dt><dd>acelerar, frear e virar</dd>
           <dt>Shift</dt><dd>nitro</dd>
-          <dt>Espaço</dt><dd>freio de mão; na arrancada, trocar de marcha (E também serve)</dd>
+          <dt>Espaço</dt><dd>freio de mão; com o volante virado, cavalinho de pau; um toque em curva põe de lado os carros de rali e os muscles; na arrancada, trocar de marcha (E também serve)</dd>
+          <dt>E e Q</dt><dd>com as marchas manuais, subir e reduzir</dd>
           <dt>C</dt><dd>segurar para olhar para trás</dd>
           <dt>H</dt><dd>buzinar</dd>
           <dt>F</dt><dd>piscar o farol; colado em um rival na cidade, desafiar</dd>
           <dt>L</dt><dd>mostrar ou esconder o traçado</dd>
           <dt>J</dt><dd>abrir ou fechar as missões</dd>
+          <dt>P</dt><dd>na cidade, abrir ou fechar as mensagens</dd>
           <dt>M</dt><dd>dirigindo, abrir ou fechar o mapa: a rolagem aproxima, arrastar move e o clique marca o destino</dd>
           <dt>M e N</dt><dd data-only="garage">na garagem, ligar ou desligar a música e pular para a próxima</dd>
           <dt>R</dt><dd>voltar para a pista</dd>
@@ -224,15 +228,16 @@
     </div>
   </div>
 </div>
+<button id="ping" hidden aria-live="polite"></button>
 <dialog id="pause" aria-label="Menu">
   <section class="root" data-panel="title" hidden><h1 class="logo"><svg viewBox="-4 -14 640 128" role="img" aria-label="NoLine"><defs><linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="400" y1="0" x2="660" y2="0"><stop stop-color="#ffc53d"/><stop offset="1" stop-color="#ffc53d" stop-opacity="0"/></linearGradient></defs><g fill="none" stroke-width="17" stroke-linejoin="round" transform="skewX(-12) translate(22 0)"><path pathLength="1" stroke="#fff" d="M0 100V0L58 100V0"/><path pathLength="1" stroke="#fff" d="M110 32h6q24 0 24 24v20q0 24-24 24h-6q-24 0-24-24V56q0-24 24-24z"/><path pathLength="1" stroke="#ffc53d" d="M172 0V100H222"/><path pathLength="1" stroke="#ffc53d" d="M242 108V32M242 16V-2"/><path pathLength="1" stroke="#ffc53d" d="M272 108V56q0-24 24-24h2q24 0 24 24V108"/><path pathLength="1" stroke="url(#fade)" d="M352 68h54V56q0-24-24-24h-6q-24 0-24 24v20q0 24 24 24H470C530 100 540 58 600 58H680"/></g></svg></h1>
-    <button id="play"><span>Jogar</span><small data-hint="play"></small></button><button data-open="tasks"><span>Missões</span><small data-hint="tasks"></small></button><button data-open="config"><span>Configurações</span><small data-hint="config"></small></button><button data-open="saves" id="tsaves"><span>Perfis</span><small data-hint="saves"></small></button><button data-open="end" id="tend" hidden><span>Sua carreira</span><small data-hint="end"></small></button><button data-open="credits"><span>Créditos</span><small data-hint="credits"></small></button>
+    <button id="play"><span>Jogar</span><small data-hint="play"></small></button><button data-open="tasks"><span>Missões</span><small data-hint="tasks"></small></button><button data-open="config"><span>Configurações</span><small data-hint="config"></small></button><button data-open="saves" id="tsaves"><span>Perfis</span><small data-hint="saves"></small></button><button data-open="end" id="tend" hidden><span>Sua carreira</span><small data-hint="end"></small></button><button data-open="news"><span>Novidades</span><small data-hint="news"></small></button><button data-open="credits"><span>Créditos</span><small data-hint="credits"></small></button>
     <p id="avisa" hidden>O jogo envia números anônimos de uso, sem nome nem e‑mail. Para desligar, vá em Configurações.</p>
     <div id="langs" role="group" aria-label="Idioma"><button value="pt" lang="pt-BR">Português</button><button value="en" lang="en">English</button><button value="es" lang="es">Español</button></div>
     <p id="mudo">Para ligar o som, clique ou aperte uma tecla do teclado uma vez. O navegador só libera assim.</p>
     <p class="keys"><span><kbd>↑</kbd> <kbd>↓</kbd> escolher</span><span><kbd data-pad="A">Enter</kbd> abrir</span><span><kbd data-pad="B">Esc</kbd> fechar</span></p><ul class="facts"></ul></section>
   <section class="root" data-panel="main"><h2>Pausa</h2><p id="pwhere"></p>
-    <button id="resume"><span>Continuar</span><small data-hint="resume"></small></button><button data-open="tasks"><span>Missões</span><small data-hint="tasks"></small></button><button data-open="map"><span>Mapa</span><small data-hint="map"></small></button><button data-open="config"><span>Configurações</span><small data-hint="config"></small></button><button id="save"><span>Salvar jogo</span><small data-hint="save"></small></button><button id="quit"><span>Sair da corrida</span><small data-hint="quit"></small></button>
+    <button id="resume"><span>Continuar</span><small data-hint="resume"></small></button><button data-open="tasks"><span>Missões</span><small data-hint="tasks"></small></button><button data-open="map"><span>Mapa</span><small data-hint="map"></small></button><button data-open="phone"><span>Mensagens</span><small data-hint="phone"></small></button><button data-open="config"><span>Configurações</span><small data-hint="config"></small></button><button id="save"><span>Salvar jogo</span><small data-hint="save"></small></button><button id="quit"><span>Sair da corrida</span><small data-hint="quit"></small></button>
     <p class="keys"><span><kbd>↑</kbd> <kbd>↓</kbd> escolher</span><span><kbd data-pad="A">Enter</kbd> abrir</span><span><kbd data-pad="B">Esc</kbd> fechar</span></p><ul class="facts"></ul></section>
   <section class="root" data-panel="leave" hidden><h2>Sair sem salvar?</h2><p id="lwhat" role="alert"></p><p>Corridas, desafios, radares, fugas e compras já foram salvos sozinhos.</p>
     <button id="lsave"><span>Salvar e sair</span><small>Grava tudo e volta para a garagem</small></button><button id="lquit"><span>Sair sem salvar</span><small>Perde o que ainda não foi salvo</small></button><button data-open="main"><span>Continuar dirigindo</span><small>Volta para o menu da cidade</small></button></section>
@@ -264,6 +269,7 @@
       <div class="opt"><label for="cweather">Clima</label><select id="cweather"><option value="auto">Muda sozinho</option><option value="limpo">Sempre céu limpo</option><option value="garoa">Sempre chuva fina</option><option value="temporal">Sempre temporal</option><option value="neblina">Sempre neblina</option></select></div>
     </fieldset>
     <fieldset><legend>Corrida</legend>
+      <div class="opt"><label for="cgear">Marchas</label><select id="cgear"><option value="a">Automáticas</option><option value="m">Manuais: E sobe, Q reduz</option></select></div>
       <div class="opt"><label for="cguide">Traçado ideal no chão</label><input id="cguide" type="checkbox"></div>
       <div class="opt"><label for="cghost">Fantasma da melhor volta</label><input id="cghost" type="checkbox"></div>
       <div class="opt"><label for="crumble">Vibração do controle</label><input id="crumble" type="checkbox"></div>
@@ -280,10 +286,13 @@
       <div id="cnote"><p id="ctext" aria-live="polite">O progresso fica só neste navegador e some se você limpar os dados dele. A cópia é um arquivo que guarda dinheiro, carros, peças, medalhas e recordes do perfil em uso.</p><button id="cswap" hidden>Trocar pelo da cópia</button></div>
     </fieldset>
     </div><fieldset id="ckeys"><legend>Teclado</legend></fieldset>
-    <fieldset id="cpad"><legend>Controle</legend><p>Ligue pelo cabo ou por Bluetooth e aperte qualquer botão. Ele funciona junto com o teclado e o mouse.</p><dl><div><dt>RT</dt><dd>acelerar</dd></div><div><dt>LT</dt><dd>frear</dd></div><div><dt>Analógico_esquerdo</dt><dd>virar</dd></div><div><dt>A</dt><dd>nitro; nos menus, escolher; na garagem, comprar ou sair</dd></div><div><dt>B</dt><dd>freio de mão; nos menus, voltar; na garagem, desistir da peça em prova</dd></div><div><dt>X</dt><dd>entrar no evento; na arrancada, trocar de marcha (RB também); na garagem, test-drive</dd></div><div><dt>Y</dt><dd>voltar para a pista; na garagem, missões</dd></div><div><dt>LB</dt><dd>segurar para olhar para trás</dd></div><div><dt>RB</dt><dd>piscar o farol; colado em um rival na cidade, desafiar</dd></div><div><dt>LB RB</dt><dd>na garagem, trocar a aba; nos menus, trocar a página</dd></div><div><dt>L3</dt><dd>buzinar (apertar o analógico esquerdo); na garagem, ligar ou desligar a música</dd></div><div><dt>↑</dt><dd>abrir o mapa; no mapa, LT e RT afastam e aproximam</dd></div><div><dt>↓</dt><dd>abrir as missões</dd></div><div><dt>→</dt><dd>na cidade, trocar o destino</dd></div><div><dt>←</dt><dd>mostrar ou esconder o traçado</dd></div><div><dt>Menu</dt><dd>pausar</dd></div><div><dt>View</dt><dd>abrir o mapa; na garagem, corrida rápida</dd></div><div><dt>Analógico_direito</dt><dd>girar a câmera da garagem; nos menus, rolar a página</dd></div></dl></fieldset>
+    <fieldset id="cpad"><legend>Controle</legend><p>Ligue pelo cabo ou por Bluetooth e aperte qualquer botão. Ele funciona junto com o teclado e o mouse.</p><dl><div><dt>RT</dt><dd>acelerar</dd></div><div><dt>LT</dt><dd>frear</dd></div><div><dt>Analógico_esquerdo</dt><dd>virar</dd></div><div><dt>A</dt><dd>nitro; nos menus, escolher; na garagem, comprar ou sair</dd></div><div><dt>B</dt><dd>freio de mão e cavalinho de pau; nos menus, voltar; na garagem, desistir da peça em prova</dd></div><div><dt>X</dt><dd>entrar no evento; na arrancada, trocar de marcha (RB também); na garagem, test-drive</dd></div><div><dt>Y</dt><dd>voltar para a pista; na garagem, missões</dd></div><div><dt>LB</dt><dd>segurar para olhar para trás</dd></div><div><dt>RB</dt><dd>piscar o farol; colado em um rival na cidade, desafiar</dd></div><div><dt>LB RB</dt><dd>na garagem, trocar a aba; nos menus, trocar a página</dd></div><div><dt>LB RB</dt><dd>com as marchas manuais, reduzir e subir; aí o analógico direito pisca o farol (para cima) e olha para trás (para baixo)</dd></div><div><dt>L3</dt><dd>buzinar (apertar o analógico esquerdo); na garagem, ligar ou desligar a música</dd></div><div><dt>R3</dt><dd>abrir as mensagens (apertar o analógico direito); na garagem, pular a música</dd></div><div><dt>↑</dt><dd>abrir o mapa; no mapa, LT e RT afastam e aproximam</dd></div><div><dt>↓</dt><dd>abrir as missões</dd></div><div><dt>→</dt><dd>na cidade, trocar o destino</dd></div><div><dt>←</dt><dd>mostrar ou esconder o traçado</dd></div><div><dt>Menu</dt><dd>pausar</dd></div><div><dt>View</dt><dd>abrir o mapa; na garagem, corrida rápida</dd></div><div><dt>Analógico_direito</dt><dd>girar a câmera da garagem; nos menus, rolar a página</dd></div></dl></fieldset>
     </div></section>
+  <section class="page" data-panel="phone" hidden><header><button class="back" data-open="main">Voltar <kbd data-pad="B">Esc</kbd></button><h2>Mensagens</h2></header>
+    <div class="body"><div id="pwho" role="group" aria-label="Conversas"></div><div id="pchat"><b id="pwith"></b><div id="plog" aria-live="polite"></div><div id="pact"></div></div><div id="pface" hidden><img id="pimg" alt=""></div></div></section>
   <section class="page" data-panel="saves" hidden><header><button class="back" data-open="main">Voltar <kbd data-pad="B">Esc</kbd></button><h2>Perfis</h2></header><div class="body">
     <p>Cada perfil tem dinheiro, carros, peças, medalhas e recordes próprios. As configurações valem para todos. Para guardar um perfil num arquivo, use Salvar cópia, em Configurações.</p><div id="slots"></div></div></section>
+  <section class="page" data-panel="news" hidden><header><button class="back" data-open="main">Voltar <kbd data-pad="B">Esc</kbd></button><h2>Novidades</h2></header><div class="body" id="nlist"></div></section>
   <section class="page" data-panel="credits" hidden><header><button class="back" data-open="main">Voltar <kbd data-pad="B">Esc</kbd></button><h2>Créditos</h2></header><div class="body">
     <p>Este jogo usa trabalhos de outras pessoas, adaptados para ele: nos carros, por exemplo, saíram logos e placas, e os nomes são inventados. As marcas citadas aqui são só os títulos originais dos trabalhos; o jogo não tem ligação com elas.</p>
     <div id="clist">
@@ -307,6 +316,9 @@
         <li><a href="https://sketchfab.com/3d-models/none-128691a403ec4dd5af28c2e7c9037a3a" target="_blank" rel="noopener">Lolita '91</a>, de Daniel Zhabotinsky (Brisa '91). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
         <li><a href="https://sketchfab.com/3d-models/none-97b15b067111443ebe05840137b49c65" target="_blank" rel="noopener">Asti Stradale '89</a>, de Daniel Zhabotinsky. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
         <li><a href="https://sketchfab.com/3d-models/none-82fd2008ce304df688ec4dfcd42d41ce" target="_blank" rel="noopener">Roadster '00</a>, de Daniel Zhabotinsky. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://sketchfab.com/3d-models/none-f2102865ce3a40ecbd176895f4c3a0c2" target="_blank" rel="noopener">2000 Silvia S15</a>, de Galaxy Car Showroom (Suzume '00, sem emblemas nem interior). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://sketchfab.com/3d-models/none-0bd921be48f442a7b138c5169b7d0d2f" target="_blank" rel="noopener">350Z (Z33)</a>, de Mona x Supercars (Kaze '07, sem emblemas nem interior). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://sketchfab.com/3d-models/none-a0a8832577594c13b8626fa9069885d2" target="_blank" rel="noopener">2013 Corvette Z06</a>, de Ddiaz Design (Ferrão '13, sem emblemas nem interior). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
         <li><a href="https://sketchfab.com/3d-models/saba-v12-95-low-poly-model-3ab977050c334c13b6abb5de078b4957" target="_blank" rel="noopener">Saba V12 '95</a>, de Daniel Zhabotinsky. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
         <li><a href="https://sketchfab.com/3d-models/cheetah-84-low-poly-model-c967ab4abbc54ae4b7933fd81a86c99c" target="_blank" rel="noopener">Cheetah '84</a>, de Daniel Zhabotinsky. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
         <li><a href="https://sketchfab.com/3d-models/thunderbolt-96-low-poly-model-25a4ff2002834ec1b4441c57ecd7ca9f" target="_blank" rel="noopener">Thunderbolt '96</a>, de Daniel Zhabotinsky. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>

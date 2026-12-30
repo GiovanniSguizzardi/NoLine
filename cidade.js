@@ -12,6 +12,7 @@ export const STREETS = [
   v(1250, -260, -60), h(-60, 1030, 1250), v(1030, -60, 180), h(180, 1030, 1300), v(1300, 180, 430), // Zona Industrial, com as duas ruas acima que passam da 760
   h(-300, -360, -200), h(600, 760, 810), // entradas das rodovias suspensas
   [...v(430, -985, -837.5), 0, 1], [...v(945, 1324, 1470), 0, 1], // ligações da Orla e da Serra com a Via Expressa
+  [...h(200, 1680, 1840), 0, 1], // e a do autódromo
 ];
 // ---------- CIRCUITOS: fechados, sempre em cima das ruas ----------
 export const CIRCUITS = {
@@ -23,6 +24,8 @@ export const CIRCUITS = {
   historico: { name: diz('Centro Histórico'), start: 1500, N: 608, verts: [[-200, 250, 18], [-320, 250, 16], [-335, 345, 16], [-450, 325, 16], [-470, 220, 16], [-610, 245, 16], [-630, 390, 16], [-520, 430, 16], [-545, 600, 16], [-410, 615, 16], [-395, 500, 16], [-300, 480, 16], [-285, 570, 16], [-200, 570, 18]] },
   industrial: { name: diz('Zona Industrial'), start: 300, N: 704, verts: [[760, -260, 22], [1250, -260, 18], [1250, -60, 24], [1030, -60, 18], [1030, 180, 28], [1300, 180, 18], [1300, 430, 20], [760, 430, 30]] },
   chinatown: { name: diz('Chinatown'), start: 120, N: 608, verts: [[-262, 40, 17], [-262, -72, 16], [-352, -80, 16], [-340, -212, 17], [-462, -236, 16], [-474, -122, 16], [-566, -104, 16], [-584, -222, 16], [-684, -196, 18], [-676, -34, 17], [-566, -26, 16], [-548, 40, 17]] },
+  // Fora da cidade, a oeste. Pista de verdade: asfalto de 16 m e, até o muro, 8 m de brita (grit), que segura o carro. Sem trânsito e sem chefe
+  autodromo: { name: diz('Autódromo'), start: 330, N: 960, half: 8, wall: 16, lim: 6.6, grit: true, verts: [[1840, -300, 38], [1840, 540, 45], [2080, 540, 40], [2080, 330, 45], [2260, 250, 70], [2420, 420, 60], [2640, 380, 60], [2600, 60, 90], [2400, -20, 50], [2380, -220, 45], [2160, -60, 55], [2060, -300, 45]] },
   via: { name: diz('Via Expressa'), start: 420, N: 1904, half: 12, wall: 14.5, top: 120, hold: 0.78, lim: 9, verts: [[-720, -900, 200], [-860, -260, 420], [-820, 420, 500], [-680, 760, 260], [-800, 1130, 150], [-640, 1500, 170], [-200, 1660, 260], [220, 1500, 170], [560, 1640, 200], [1260, 1580, 220], [1440, 1220, 180], [1360, 860, 200], [1560, 420, 260], [1500, -340, 500], [1580, -760, 200], [1240, -1010, 170], [900, -980, 200], [640, -1120, 260], [100, -1080, 400], [-300, -1200, 190]] },
 };
 // ---------- RETAS DE ARRANCADA: linha de largada, direção e metros até a chegada; depois dela sobram 240 m para parar ----------
@@ -43,10 +46,10 @@ export const SEGMENTS = [...STREETS];
 for (const c of Object.values(CIRCUITS)) {
   const wide = (c.wall ?? TRACK.wall) - TRACK.wall; let p = roundedPath(c.verts), last;
   if (wide) p = p.filter(q => !last || Math.hypot(q[0] - last[0], q[1] - last[1]) > 4 ? last = q : false); // curvas de raio grande dispensam um ponto por metro
-  p.forEach((a, i) => { const b = p[(i + 1) % p.length]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.01) SEGMENTS.push([...a, ...b, wide, wide && 1]); });
+  p.forEach((a, i) => { const b = p[(i + 1) % p.length]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.01) SEGMENTS.push([...a, ...b, wide, wide && !c.grit ? 1 : 0]); });
 }
 // Acessos: da ponta de cada ligação saem duas alças, uma para cada sentido, que encostam na Via Expressa já alinhadas com ela
-export const RAMPS = [[-720, 40, -1, 0], [1400, 40, 1, 0], [430, -985, 0, -1], [945, 1470, 0, 1]].flatMap(([x, z, dx, dz]) => {
+export const RAMPS = [[-720, 40, -1, 0], [1400, 40, 1, 0], [430, -985, 0, -1], [945, 1470, 0, 1], [1680, 200, -1, 0]].flatMap(([x, z, dx, dz]) => {
   const t = trackBy('via'), wide = t.wall - TRACK.wall; let i0 = 0, best = Infinity;
   t.pts.forEach(([a, b], i) => { const along = (a - x) * dx + (b - z) * dz, off = Math.abs((a - x) * dz - (b - z) * dx); if (along > 0 && along < 400 && off < best) { best = off; i0 = i; } });
   return [1, -1].map(s => {
@@ -111,7 +114,7 @@ const raised = []; for (const id in HIGHWAYS) { const t = HIGHWAYS[id].track; t.
 for (const r of SLOPES) for (let i = 1; i < r.pts.length; i++) raised.push([...r.pts[i - 1], ...r.pts[i], 0, 1, r.y[i - 1], r.y[i], HIGHWAYS[r.id].name]);
 SEGMENTS.push(...raised); // com [6] e [7] = altura das duas pontas e [8] = nome
 // ---------- TÚNEIS: [rodovia, entrada, saída] ----------
-export const TUNNELS = [['leste', [-1290, -330], [-1640, -330]], ['leste', [-2250, 200], [-2250, 640]], ['oeste', [2915, 560], [2942, 120]], ['oeste', [2040, 890], [2260, 965]], ['via', [1427, 1160], [1385, 975]], ['via', [300, 1533], [500, 1615]]].map(([id, a, b]) => {
+export const TUNNELS = [['leste', [-1290, -330], [-1640, -330]], ['leste', [-2250, 200], [-2250, 640]], ['oeste', [2915, 560], [2942, 120]], ['oeste', [2040, 890], [2260, 965]], ['via', [1427, 1160], [1385, 975]], ['via', [300, 1533], [500, 1615]], ['serra', [-98, 1213], [-181, 1041]], ['serra', [786, 1316], [700, 1296]]].map(([id, a, b]) => {
   const t = HIGHWAYS[id]?.track ?? trackBy(id); let i = spotOn(t, a), j = spotOn(t, b); if ((j - i + t.N) % t.N > t.N / 2) [i, j] = [j, i]; return { id, track: t, from: i, n: (j - i + t.N) % t.N };
 });
 // d desconta a largura a mais: o meio-fio fica sempre em d = TRACK.wall; y = altura do asfalto ali
@@ -184,7 +187,8 @@ export function roam(w) {
   if (!w.boosting) w.nitro = Math.min(1, w.nitro + 0.035 * DT); // na cidade o nitro volta sozinho, menos enquanto é usado
   const s = Math.sin(w.h), c = Math.cos(w.h); let hit = null;
   for (const [a, b] of BODY) { const x = w.x + a * c + b * s, z = w.z - a * s + b * c; let e = edge(x, z, false, w.y); if (e.d === Infinity) e = edge(x, z, true, w.y); if (e.d > W && !(hit?.d > e.d)) hit = e; }
-  w.y = nearest(w.x, w.z, false, w.y).y ?? w.y; // sobe e desce com a rampa
+  const q = nearest(w.x, w.z, false, w.y); w.y = q.y ?? w.y; // sobe e desce com a rampa
+  w.grit = q.s[4] === CIRCUITS.autodromo.wall - W && q.r > CIRCUITS.autodromo.half + 0.9; if (w.pilot) w.loose = w.grit || q.pz > 1050 && q.s[4] === LANE - W; // a brita do autódromo e os atalhos de terra da Serra
   if (!hit) return;
   w.x -= hit.nx * (hit.d - W); w.z -= hit.nz * (hit.d - W);
   bounce(w, hit.nx, hit.nz, hit.nz, -hit.nx);
@@ -250,6 +254,10 @@ EVENTS.push(
   { id: 'orla-chuva', prize: 17000, type: 'race', track: 'orla', rain: true, laps: 2, ease: 0.03, need: 12, at: [668, -754] },
   { id: 'serra-chuva', prize: 21000, type: 'race', track: 'serra', rain: true, laps: 2, ease: 0.03, need: 16, at: [42, 1278] },
   { id: 'anel-chuva', prize: 24000, type: 'time', track: 'anel', rain: true, laps: 2, need: 19, at: [236, 640] });
+EVENTS.push( // Autódromo: as provas em que a brita castiga quem erra a freada
+  { id: 'autodromo-tempo', prize: 9000, type: 'time', track: 'autodromo', laps: 2, need: 5, at: [1840, -120] },
+  { id: 'autodromo-tracado', prize: 13000, type: 'line', track: 'autodromo', laps: 2, need: 9, at: [2080, 450] },
+  { id: 'autodromo-corrida', prize: 18000, type: 'race', track: 'autodromo', laps: 3, ease: 0.03, need: 14, at: [1840, 380] });
 // Desafios de curva: um trecho curto de um circuito, valendo a nota de cada curva. Ficam fora da conta dos chefes. span = [início, fim] nos pontos da pista
 const CURVES = [['c122', 2000, 0, [372, 578], diz('Cotovelo do Neon'), diz('Freada forte no fim da reta')], ['porto', 2000, 0, [8, 206], diz('Ziguezague do Porto'), diz('Três curvas coladas: a saída de uma é a entrada da outra')], ['historico', 3000, 3, [34, 260], diz('Pedra Fechada'), diz('Curvas lentas de paralelepípedo: paciência no ápice')],
   ['orla', 3500, 5, [278, 560], diz('Curvas do Mar'), diz('Rápidas e abertas: quase não se freia, só se confia')], ['industrial', 4500, 8, [690, 223], diz('Portões da Zona'), diz('Quatro esquinas largas: freie reto e saia forte')], ['anel', 5500, 11, [215, 568], diz('Esquinas do Anel'), diz('De alta para média, três vezes seguidas')], ['chinatown', 4000, 6, [490, 112], diz('Esquinas do Mercado'), diz('Quatro esquinas coladas nos prédios: freie cedo e saia reto')], ['serra', 6500, 14, [530, 771], diz('Cotovelos da Serra'), diz('Uma rápida e três fechadas, sem respirar')]];
@@ -288,7 +296,7 @@ function lane(i, id, quick) { // um circuito visto por um carro do trânsito; gu
   cruising.set(k, out); return out;
 }
 export function createTraffic(ids, n, rnd = Math.random) {
-  lanes ??= [...Object.values(CIRCUITS), ...Object.values(HIGHWAYS)].flatMap(c => [c.verts, [...c.verts].reverse()].map(verts => { const t = buildTrack({ ...c, verts, start: 0, ideal: false }); t.y = c.track ? t.pts.map(p => HIGH(p[0])) : null; t.name = c.name; return t; }));
+  lanes ??= [...Object.values(CIRCUITS).filter(c => !c.grit), ...Object.values(HIGHWAYS)].flatMap(c => [c.verts, [...c.verts].reverse()].map(verts => { const t = buildTrack({ ...c, verts, start: 0, ideal: false }); t.y = c.track ? t.pts.map(p => HIGH(p[0])) : null; t.name = c.name; return t; }));
   return Array.from({ length: n }, (_, i) => {
     const id = ids[i % ids.length], c = { id, w: createWorld(lanes[0]), cruise: 11 + rnd() * 6, quick: RESCUE.includes(id) || i % 2 === 1 && !HEAVY.includes(id), stuck: 0, shift: 0, siren: RESCUE.includes(id) ? -10 - rnd() * 40 : null, input: { steer: 0, throttle: 0, brake: 0 } };
     join(c, i % lanes.length, Math.floor(rnd() * lanes[i % lanes.length].N)); c.w.vx = 0; return c;

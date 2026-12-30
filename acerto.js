@@ -9,7 +9,7 @@ export const DIALS = [
   { name: diz('Suspensão'), steps: [diz('Bem macia'), diz('Macia'), diz('De fábrica'), diz('Firme'), diz('Bem firme')] },
 ];
 // Aspereza do piso: 0 = asfalto liso, 1 = paralelepípedo. No meio (0.5) a suspensão só muda a resposta, não a aderência
-export const ROUGH = { c122: 0.35, porto: 0.6, anel: 0.25, serra: 0.75, orla: 0.2, historico: 1, industrial: 0.8, chinatown: 0.9, via: 0, leste: 0, oeste: 0 };
+export const ROUGH = { c122: 0.35, porto: 0.6, anel: 0.25, serra: 0.75, orla: 0.2, historico: 1, industrial: 0.8, chinatown: 0.9, autodromo: 0.1, via: 0, leste: 0, oeste: 0 };
 export const PLACES = [['', diz('Todas')], ...Object.entries({ ...CIRCUITS, ...HIGHWAYS }).map(([id, c]) => [id, c.name])];
 const good = t => Array.isArray(t) && t.length === 3 && t.every(v => STEPS.includes(v));
 // O que veio salvo: só passam pistas e valores que existem

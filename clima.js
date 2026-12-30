@@ -4,6 +4,7 @@ import { HAZE } from './ceu.js';
 import { DAMP, SHEEN } from './relevo.js';
 import { LATE } from './predios.js';
 import { SUNS, roofsNear } from './tempo.js';
+import { ground } from './morro.js';
 
 const DROPS = 13000, SPLASHES = 2600, BOX = new THREE.Vector3(46, 20, 46), ROOFN = 16, LAMPN = 8;
 const WHITE = new THREE.Color(1, 1, 1), FALL = new THREE.Vector3(1.6, -11, 0.7); // m/s, com um pouco de vento
@@ -53,7 +54,7 @@ export function createWeather(scene, camera, renderer, { air, lamps, shafts }) {
     attribute vec3 seed; uniform float uTime;
     void main() {
       float t = uTime * 3.2 + seed.z * 7.0, n = floor(t), f = fract(t); vec3 p = wrap(vec3(fract(seed.x + n * 0.6180), 0.5, fract(seed.y + n * 0.7549)) * uBox); vec2 r = p.xz - uCar.xz;
-      p.y = uCar.y + 0.05 + uGrade.y * (r.x * sin(uCar.w) + r.y * cos(uCar.w)); vAt = position.xz; bool on = uCar.y < 1.0; if (!on) for (int i = 0; i < ${ROOFN}; i++) { if (i >= uRoofs) break; if (abs(uTop[i].y - p.y) < 2.5 && away(uRoof[i], p.xz) < uTop[i].x - 0.6) on = true; }
+      p.y = uCar.y + 0.05 + uGrade.y * (r.x * sin(uCar.w) + r.y * cos(uCar.w)); vAt = position.xz; bool on = uGrade.x < 1.0; if (!on) for (int i = 0; i < ${ROOFN}; i++) { if (i >= uRoofs) break; if (abs(uTop[i].y - p.y) < 2.5 && away(uRoof[i], p.xz) < uTop[i].x - 0.6) on = true; }
       if (!on || dry(p)) { ${HIDE} }
       vA = uForce * (1.0 - f) * (1.0 - smoothstep(0.55, 1.0, length(p.xz - uAt.xz) / (uBox.x * 0.5))); vGlow = lit(p); p += position * (0.01 + 0.04 * f); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
     }`, 'void main() { float d = length(vAt); gl_FragColor = vec4(vGlow * vA * 1.1 * (0.25 + 0.75 * smoothstep(0.3, 0.75, d)) * (1.0 - smoothstep(0.7, 1.0, d)), 1.0); }');
@@ -78,10 +79,10 @@ export function createWeather(scene, camera, renderer, { air, lamps, shafts }) {
 
       camera.getWorldDirection(look); at.set(camera.position.x + look.x * 15, y + 6.5, camera.position.z + look.z * 15); move.subVectors(camera.position, was).divideScalar(Math.max(dt, 1e-3)); was.copy(camera.position); if (move.length() > 130) move.set(0, 0, 0); // mudou de lugar de uma vez
       roll.addScaledVector(FALL, dt); for (const k of ['x', 'y', 'z']) roll[k] = (roll[k] % BOX[k] + BOX[k]) % BOX[k];
-      u.uTime.value = (u.uTime.value + dt) % 600; u.uStreak.value.copy(FALL).sub(move).multiplyScalar(1 / 32); u.uPx.value = 2 / (camera.projectionMatrix.elements[5] * renderer.domElement.height); u.uFlash.value = f.flash; u.uForce.value = 0.35 + 0.65 * f.rain; u.uCar.value.set(x, y, z, h); u.uGrade.value.y = Math.tan(tip);
+      u.uTime.value = (u.uTime.value + dt) % 600; u.uStreak.value.copy(FALL).sub(move).multiplyScalar(1 / 32); u.uPx.value = 2 / (camera.projectionMatrix.elements[5] * renderer.domElement.height); u.uFlash.value = f.flash; u.uForce.value = 0.35 + 0.65 * f.rain; u.uCar.value.set(x, y, z, h); u.uGrade.value.set(y - ground(x, z), Math.tan(tip));
       const count = f.rain * (detail > 0.75 ? 1 : detail > 0.5 ? 0.7 : 0.45); drops.geometry.instanceCount = Math.round(DROPS * count); splashes.geometry.instanceCount = Math.round(SPLASHES * count); drops.visible = splashes.visible = count > 0.01;
       if ((far = Math.hypot(at.x - this.x, at.z - this.z)) < 4) return; this.x = at.x; this.z = at.z; // tetos e postes por perto: só refaz quando anda
-      roofs = roofsNear(at.x, at.z, 34, ROOFN); u.uRoofs.value = roofs.length; roofs.forEach((r, i) => { u.uRoof.value[i].set(r[0], r[1], r[2], r[3]); u.uTop.value[i].set(r[4], r[5], 0); });
+      roofs = roofsNear(at.x, at.z, 34, ROOFN); u.uRoofs.value = roofs.length; roofs.forEach((r, i) => { u.uRoof.value[i].set(r[0], r[1], r[2], r[3]); u.uTop.value[i].set(r[4], r[5] + ground(r[0], r[1]), 0); });
       const near = lamps.map(l => [Math.hypot(l[0] - at.x, l[2] - at.z), l]).filter(([d]) => d < 34).sort((a, b) => a[0] - b[0]).slice(0, LAMPN); u.uLamps.value = near.length; near.forEach(([, [px, py, pz, tint, k]], i) => { u.uLamp.value[i].set(px, py, pz, k); u.uTint.value[i].set(tint.r, tint.g, tint.b); });
     },
     x: Infinity, z: 0, who: null, shine: 1,

@@ -4,7 +4,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { createWorld, step, autopilot, clamp, carStats, TUNES, FLEET, NPC, upgrade, STAGES, DT, place, skid } from './sim.js';
+import { createWorld, step, autopilot, clamp, carStats, TUNES, FLEET, NPC, styleOf, upgrade, STAGES, DT, place, skid } from './sim.js';
 import { createEffects } from './efeitos.js';
 import { createAirborne } from './voando.js';
 import { HAZE, createSkyLight } from './ceu.js';
@@ -15,6 +15,11 @@ import { SLOTS, ACTIVE, slot, local, slotBox, summary, createKeeper } from './pe
 import { createPad, label } from './controle.js';
 import { GROUPS, CROWNS, beaten, nextMission, how, why, lock, path as career, tierOf, toNext } from './missoes.js';
 import { LESSON, lesson } from './aula.js';
+import { createStory } from './historia.js';
+import { lettersOf } from './letreiro.js';
+import { pull, shift, hint } from './cambio.js';
+import { createNitro } from './nitro.js';
+import { createPhone } from './celular.js';
 import { createAudio } from './audio.js';
 import { panTo } from './ambiente.js';
 import { GEARS, QUALITY, TAKEOFF, createDrag, stepDrag } from './arrancada.js';
@@ -28,14 +33,16 @@ import { CornerPass } from './cantos.js';
 import { createGrade } from './cores.js';
 import { RADARS, createRadars, crossed, levelOf } from './radares.js';
 import { SKIES, HOURS, createForecast, shelter } from './tempo.js';
+import { ground, slant } from './morro.js';
 import { createWeather } from './clima.js';
 import { createChase } from './camera.js';
 import { createCine } from './abertura.js';
 import { TRACKS } from './musica.js';
 import { createGarage } from './garagem.js';
 import { CARS, stock, loadCar } from './carros.js';
+import { NEWS } from './novidades.js';
 import { createRace, stepRace, ranking, gap, level as settle, trackOf, pickRivals, BOSSES, TIERS } from './corrida.js';
-import { createRival, stepRival, startDuel, stepDuel, offer, trail, LINES, PURSE, LIMIT, GAP } from './rivais.js';
+import { chasePath, createRival, stepRival, startDuel, stepDuel, offer, trail, LINES, PURSE, LIMIT, GAP } from './rivais.js';
 import { ESCAPES, HIDE, HOLD, NEED, WARM, hide, top, createEscapes, createHunt, stepHunt, squad, spotted, reckless, medalOf, purse, ticket } from './policia.js';
 import { createShop, cash, pay, START } from './loja.js';
 import * as numeros from './numeros.js';
@@ -73,9 +80,6 @@ const effects = createEffects(scene, renderer);
 let course = null;
 
 // ---------- Carros ----------
-const flameMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 1.6, 4), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
-const flameGeo = new THREE.ConeGeometry(0.09, 1, 14, 8, true).rotateX(-Math.PI / 2).translate(0, 0, -0.5);
-{ const p = flameGeo.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) c.fill((1 + p.getZ(i)) ** 1.5, i * 3, i * 3 + 3); flameGeo.setAttribute('color', new THREE.BufferAttribute(c, 3)); } // apaga até a ponta
 const flat = (to, w, l, mat, y, order) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l).rotateX(-Math.PI / 2), mat); m.position.y = y; m.renderOrder = order; to.add(m); return m; };
 // Cada carro em cena: modelo, sombra no asfalto e neon. O primeiro é o do jogador, três são rivais e o resto é trânsito
 const TRAFFIC = 36, COP0 = 4 + TRAFFIC, COPS = 7; /* quatro viaturas e três carros de bloqueio, depois do trânsito */  // as rodovias usam todos; as ruas, cerca de metade
@@ -85,9 +89,10 @@ const shade = (() => { // mancha escura de contato: escura no miolo do carro, so
 })();
 const actors = Array.from({ length: COP0 + COPS }, () => {
   const root = new THREE.Group(); scene.add(root); root.visible = false; root.updateMatrixWorld = function (force) { if (this.visible) THREE.Group.prototype.updateMatrixWorld.call(this, force); }; /* carro escondido não gasta conta */ flat(root, 2.9, 5.8, shade, 0.04, 4.5);
-  return { root, pair: [], spin: 0, gear: 1, revs: 0, cut: 0, top: 1, prev: { x: 0, y: 0, z: 0, h: 0 }, tip: 0, under: flat(root, 3.6, 6.2, additive(0x7a2cff, 0.75), 0.05, 5),
+  return { root, pair: [], spin: 0, gear: 1, revs: 0, cut: 0, top: 1, prev: { x: 0, y: 0, z: 0, h: 0 }, tip: 0, deck: 0, under: flat(root, 3.6, 6.2, additive(0x7a2cff, 0.75), 0.05, 5),
     beam: flat(root, 7, 15, additive(0xbccbff, 0.3), 0.05, 3.2), brake: flat(root, 4.6, 5, additive(0xff1a10), 0.05, 3.2) }; // luz do farol e do freio no chão; o jogador tem farol de verdade
 });
+const nitro = createNitro(renderer), nitroGlow = flat(actors[0].root, 3.4, 4.2, additive(0x2f7dff), 0.06, 5.2), HOT = new THREE.Color(0xff8a30), COLD = new THREE.Color(0x2f7dff); nitroGlow.visible = false; // a luz do fogo no asfalto
 const car = actors[0], SHINE = 4; car.root.visible = true; // na garagem também: o farol dele entra na conta de luzes de cada material da cidade. SHINE = força do reflexo da rua na lataria: a noite é bem mais escura que a garagem
 const sirens = createSirens(THREE, actors, additive(0).map), beacons = createLights(THREE, scene, additive(0).map, TRAFFIC + 1 + COPS), flashers = Array.from({ length: COPS }, (_, i) => createSirens(THREE, [0, 0, 0, 0, actors[COP0 + i]], additive(0).map));
 const street = createReflection(renderer, scene, () => actors.flatMap(a => a.pair.map(p => p.root))); SHEEN.env.value = street.env;
@@ -104,12 +109,12 @@ const ghost = new THREE.Group(), ghostMat = new THREE.MeshBasicMaterial({ color:
 let path = [], lastLap = Infinity, ghostSpot = null;
 const mark = a => { a.prev.x = a.w.x; a.prev.y = a.w.y; a.prev.z = a.w.z; a.prev.h = a.w.h; };
 function pose(a, f, dt) {
-  const { w, prev } = a, x = prev.x + (w.x - prev.x) * f, y = prev.y + (w.y - prev.y) * f, z = prev.z + (w.z - prev.z) * f, h = prev.h + (w.h - prev.h) * f, lean = 0.4 + (w.track.car.lean ?? 1);
-  a.spin += w.vx * dt;
-  a.tip += (tilt(w) - a.tip) * Math.min(1, dt * 12); a.root.position.set(x, y, z); a.root.rotation.set(-a.tip, h, 0, 'YXZ'); // na rampa o carro inclina junto
+  const { w, prev } = a, x = prev.x + (w.x - prev.x) * f, z = prev.z + (w.z - prev.z) * f, y = prev.y + (w.y - prev.y) * f + ground(x, z), h = prev.h + (w.h - prev.h) * f, [gx, gz] = slant(x, z), sn = Math.sin(h), cs = Math.cos(h), lean = 0.4 + (w.track.car.lean ?? 1);
+  const burn = w.burn ?? 0; a.spin += w.vx * dt; a.free = (a.free ?? 0) + (a.input.throttle > 0.5 ? burn * 24 * dt : 0); // no cavalinho as rodas de trás giram em falso
+  a.deck += (tilt(w) - a.deck) * Math.min(1, dt * 12); a.tip = a.deck + Math.atan(gx * sn + gz * cs); a.root.position.set(x, y, z); a.root.rotation.set(-a.tip, h, Math.atan(gx * cs - gz * sn), 'YXZ'); // na rampa e no morro o carro inclina junto
   for (const p of a.pair) {
-    p.body.rotation.set(-w.ax * 0.0032 * lean, 0, clamp(w.vx * w.r * 0.0029 * lean, -0.09, 0.09));
-    for (const k of p.wheels) { k.spin.rotation.x = a.spin / k.radius; if (k.front) k.pivot.rotation.y = w.steer; }
+    p.body.rotation.set(-w.ax * 0.0032 * lean, 0, clamp(w.vx * w.r * 0.0029 * lean, -0.09, 0.09) + burn * clamp(w.r, -2, 2) * 0.016 * lean + burn * 0.004 * Math.sin(a.free * 1.9)); // inclina para fora e treme com o motor
+    for (const k of p.wheels) { k.spin.rotation.x = (a.spin + (k.front ? 0 : a.free)) / k.radius; if (k.front) k.pivot.rotation.y = w.steer; }
   }
   const braking = a.input.brake > 0.05; if (a.tail) a.tail.emissiveIntensity = braking ? 4.5 : 1; a.brake.material.opacity = braking ? 0.5 : 0.1;
   return [x, z, h, y];
@@ -129,16 +134,16 @@ const LOOKS = {
   Lanterna: { color: '#ff4a26', setup: { paint: { color: '#b3161c', finish: 'pearl' }, wheels: 'aro_vazada', rim: '#e2b23a', wing: 'gt', hood: 'none', kit: 'none', drop: 'slam', neon: '#ff3b1a' } },
   Compasso: { color: '#f2f3f5', setup: { paint: { color: '#d8dade', finish: 'gloss' }, wheels: 'aro_turbina', rim: '#101116', wing: 'none', hood: 'none', kit: 'none', drop: 'low', neon: '#f2f3f5' } },
 };
-let carBox = null, race = null, flames = [], mine = null;
+let carBox = null, race = null, mine = null;
 let mode = 'garage', event = null, live = [], traffic = null, goal = null; // live = carros em cena agora
 const store = { get(k) { try { return JSON.parse(local.getItem(k)); } catch { return null; } }, set(k, v) { try { local.setItem(k, JSON.stringify(v)); return true; } catch { return false; /* sem armazenamento: vale só nesta sessão */ } } };
-const config = { sound: 1, music: 0.7, quality: 1, auto: true, guide: true, ghost: true, rumble: true, motion: true, blur: true, stats: numeros.usual, weather: 'auto', hour: 'auto', lang }; // configurações do menu de pausa
+const config = { sound: 1, music: 0.7, quality: 1, auto: true, guide: true, ghost: true, rumble: true, motion: true, blur: true, manual: false, stats: numeros.usual, weather: 'auto', hour: 'auto', lang }; // configurações do menu de pausa
 { const raw = store.get('ucg-config'); for (const k in config) if (k !== 'lang' && typeof raw?.[k] === typeof config[k] && (k === 'weather' || k === 'hour' ? raw[k] === 'auto' || Object.hasOwn(k === 'hour' ? HOURS : SKIES, raw[k]) : raw[k] >= 0 && raw[k] <= 1)) config[k] = raw[k]; if (config.quality < 0.5) config.quality = 1; }
 const done = {}; // carreira: evento → medalha (1 a 3)
 { const raw = store.get('ucg-carreira'); for (const e of EVENTS) if ([1, 2, 3].includes(raw?.[e.id])) done[e.id] = raw[e.id]; }
 const crowns = new Set(demo ? [] : [store.get('ucg-coroas') ?? []].flat().filter(id => CROWNS.some(e => e.id === id))); // revanches vencidas depois da final
 // Números da carreira, para o resumo do fim. km = metros por carro
-const tally = { time: 0, meters: 0, races: 0, wins: 0, duels: 0, escapes: 0, top: 0, by: {} };
+const tally = { time: 0, meters: 0, races: 0, wins: 0, duels: 0, escapes: 0, top: 0, lost: 0, by: {} }; // lost = vezes que perdeu a Última Volta (a história comenta)
 { const raw = demo ? null : store.get('ucg-numeros'), ok = v => Number.isFinite(v) && v >= 0; for (const k in tally) if (ok(raw?.[k])) tally[k] = raw[k]; for (const c of CARS) if (ok(raw?.by?.[c.id])) tally.by[c.id] = raw.by[c.id]; tally.since = typeof raw?.since === 'string' ? raw.since.slice(0, 10) : !raw && Object.keys(done).length ? new Date().toLocaleDateString(LOCALE) : ''; } // quem já jogava começa a contar hoje
 // ?demo joga com uma carteira à parte, que não fica salva
 const shop = createShop(demo ? { get: () => null, set() {} } : store, Object.fromEntries(CARS.filter(c => !NPC.includes(c.id)).map(c => [c.id, stock(c)])), done); shop.legend = crowns.size === CROWNS.length;
@@ -192,7 +197,7 @@ async function leaveGarage({ spec, loaded, setup }) {
   town.rush(); waiting = true; progress('build', 0); await prep; waiting = false; document.body.dataset.wait = diz('Carregando'); // saiu antes de a cidade ficar pronta: o resto dela é feito sem pausas
   const pair = await loaded.pair(setup); mine = { spec, setup, wear: loaded.wear }; mine.wear.clean();
   carBox = loaded.box; spot.position.z = carBox.max.z + 0.1;
-  flames = [1, -1].map(s => { const m = new THREE.Mesh(flameGeo, flameMat); m.position.set(s * 0.45, carBox.min.y + 0.16, carBox.min.z + 0.05); m.renderOrder = 6; /* depois do asfalto, senão ele cobre o fogo */ m.visible = false; pair[0].body.add(m); return m; });
+  nitro.fit(spec.id, pair[0].body, carBox); { const p = nitro.pipes, x = p.reduce((k, q) => k + q[0], 0) / p.length; nitroGlow.position.set(x, 0.06, p[0][2] - 0.9); }
   dress(car, loaded, pair, setup); await garage.warm(pair, scene);
   pair[1].root.traverse(m => { if (m.isMesh) Object.assign(m, { material: ghostMat, castShadow: false, renderOrder: 6 }); }); pair[1].body.position.y = -pair[1].drop; ghost.clear(); ghost.add(pair[1].root); // o reflexo da garagem não faz falta na rua
 }
@@ -206,19 +211,19 @@ function heat() {
 }
 function enter(to, list) { // troca de modo: quem aparece, qual cenário e quais motores se ouvem
   if (to === 'city') cine.stop(); endHunt(); mode = to; ghost.visible = false; path = []; syncMusic(); live = list; actors.forEach(a => { a.root.visible = live.includes(a); }); live.forEach(mark);
-  Object.assign(input, { steer: 0, throttle: 0, brake: 0, nitro: false, handbrake: false }); acc = 0; keys.clear(); snap(); voices();
+  Object.assign(input, { steer: 0, throttle: 0, brake: 0, nitro: false, handbrake: false, pull: 1 }); world.frail = !(to === 'race' && learning()); world.pilot = true; world.daze = 0; /* na primeira corrida bater ainda sai barato */ acc = 0; keys.clear(); snap(); voices();
   for (const a of live) Object.assign(a, { gear: 1, revs: 0, cut: 0, spin: 0 });
   car.top = carStats(car.w.track.car).top / 283; // o acerto da pista muda a final, e o motor soa conforme ela
-  camera.clearViewOffset(); camera.fov = 60; view.scene = scene; bloom.strength = 0.55;
+  nitroGlow.visible = false; camera.clearViewOffset(); camera.fov = 60; view.scene = scene; bloom.strength = 0.55;
   document.body.classList.remove('menu'); document.body.classList.toggle('city', to === 'city'); document.body.classList.toggle('drag', to === 'race' && !!race.drag); document.body.classList.toggle('span', to === 'race' && !!event.span); $('shift').textContent = ''; document.activeElement?.blur();
   $('corner').classList.remove('on'); $('shot').classList.remove('on'); $('result').hidden = $('talk').hidden = true; $('count').textContent = ''; $('prompt').hidden = true;
   for (const a of live) for (const p of a.pair) wear(p.root, street.env, SHINE * shone); // a garagem usa as mesmas tintas, com o reflexo dela
-  heat(); street.full(world.x, world.z, world.y); grade(district(world.x, world.z, world.y)); polish();
+  heat(); street.full(world.x, world.z, world.y + ground(world.x, world.z)); grade(district(world.x, world.z, world.y)); polish();
 }
 // Os cantos escuros são só da rua, nas qualidades alta e média
 function polish() { corners.enabled = shafts.enabled = mode !== 'garage' && config.quality > 0.5; blur.enabled = corners.enabled && config.blur; bloom.enabled = mode === 'garage' || config.quality > 0.4; for (const t of [composer.renderTarget1, composer.renderTarget2]) t.resolveDepthBuffer = corners.enabled; for (const a of actors) a.under.material.opacity = corners.enabled ? 1 : 0.75; } // o neon do chão compensa o escuro embaixo do carro
 const SKYWAYS = [...Object.values(HIGHWAYS).map(h => [...h.track.pts, h.track.pts[0]].map((p, i) => [...p, h.track.y[i % h.track.N]])), ...SLOPES.map(r => r.pts.map((p, i) => [...p, r.y[i]]))]; // com a altura no terceiro número
-const ROADS = [...ALLEYS, ...STREETS.map(s => [[s[0], s[1]], [s[2], s[3]]]), ...['c122', 'serra', 'orla', 'historico', 'industrial', 'chinatown', 'via'].map(id => [...trackBy(id).pts, trackBy(id).pts[0]]), ...RAMPS, ...SKYWAYS], LANES = new Set(ALLEYS), HIGHS = new Set(SKYWAYS), SKY = '#ffb27a'; // os becos vêm primeiro: as ruas passam por cima, e eles são mais finos no radar e no mapa
+const ROADS = [...ALLEYS, ...STREETS.map(s => [[s[0], s[1]], [s[2], s[3]]]), ...['c122', 'serra', 'orla', 'historico', 'industrial', 'chinatown', 'autodromo', 'via'].map(id => [...trackBy(id).pts, trackBy(id).pts[0]]), ...RAMPS, ...SKYWAYS], LANES = new Set(ALLEYS), HIGHS = new Set(SKYWAYS), SKY = '#ffb27a'; // os becos vêm primeiro: as ruas passam por cima, e eles são mais finos no radar e no mapa
 const crowd = () => config.quality > 0.75 ? TRAFFIC : config.quality > 0.5 ? 26 : config.quality > 0.4 ? 16 : 9; // carros na rua, pela qualidade
 async function hire(many) { // veste os carros do trânsito
   // o trânsito não usa o seu modelo: a tinta é compartilhada
@@ -252,7 +257,7 @@ async function toCity(at) { // at = evento de onde você volta; sem ele, sai da 
   for (const s of spots) { const open = s.flee ? lawful() : !s.event || isOpen(s.event, done); s.open = open; for (const m of [s.light, s.floor]) m.material.color.set(open ? s.color : '#59607a'); }
   if (!goal || goal.home && !at || goal.event && (!goal.open || done[goal.event.id] && goal.event === raced)) goal = suggest();
   drawMap(ROADS, 0.17);
-  foe = duel = null; $('duel').hidden = true; rest = 12; calm = 15; marks.length = 0; enter('city', [car, ...actors.slice(4, 4 + many)]); scout();
+  foe = duel = null; $('duel').hidden = true; rest = 12; calm = 15; marks.length = 0; enter('city', [car, ...actors.slice(4, 4 + many)]); technique(); scout();
 }
 // ---------- Rivais soltos pela cidade: um por vez (rivais.js). Os três ficam vestidos, à espera, e se revezam ----------
 let foe = null, duel = null, rest = 12, turnOf = Math.floor(Math.random() * 3), blinkFor = 0, met = 0, scouted = 0, crew = []; const marks = []; // rest = segundos até o próximo aparecer; marks = seu rastro; blinkFor = farol piscando
@@ -273,7 +278,7 @@ function comeOut() {
 function goAway(seconds) { foe.a.root.visible = false; foe = duel = null; $('duel').hidden = true; rest = seconds; cast(); voices(); }
 function streetRival() { // um passo da física, na cidade
   trail(marks, world); if (!foe) { if ((rest -= DT) <= 0) comeOut(); return; }
-  stepRival(foe, traffic, world, marks, !!duel?.mine); const d = Math.hypot(foe.w.x - world.x, foe.w.z - world.z);
+  stepRival(foe, traffic, world, marks, !!duel?.mine); trail(foe.trail, foe.w); const d = Math.hypot(foe.w.x - world.x, foe.w.z - world.z);
   if (duel) { if (stepDuel(duel, world).over) settleDuel(); return; }
   foe.hold = d > 420 ? foe.hold + DT : 0; if (foe.hold > 5) goAway(6); // ficou para trás: outro aparece mais à frente
 }
@@ -293,8 +298,23 @@ function duelHud() {
   $('duel').hidden = !duel; if (!duel) return near;
   const m = Math.round(duel.gap), wait = duel.clock < 0, left = clamp(Math.ceil(LIMIT - duel.clock), 0, LIMIT); $('duel').style.setProperty('--c', LOOKS[foe.name].color);
   $('dname').textContent = diz`Desafio: ${foe.name}`; $('dgap').textContent = wait ? diz('Prepare-se') : duel.clock < 1 ? diz('Valendo!') : `${m} m ${duel.mine ? diz('na frente') : diz('atrás')}`; $('dgap').style.color = wait ? '#fff' : duel.mine ? '#5dffa0' : '#ff8a7a';
-  $('dbar').style.transform = `translateX(${duel.mine || wait ? 0 : -100}%) scaleX(${wait ? 0 : Math.min(1, duel.gap / GAP)})`; $('dbar').style.transformOrigin = duel.mine ? 'left' : 'right'; $('dbar').style.background = duel.mine ? '#5dffa0' : '#ff8a7a'; $('dtime').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; $('drule').textContent = diz`Abra ${GAP} m ou esteja na frente quando o tempo acabar. Vale ${cash(PURSE[foe.tier - 1])}`;
+  $('dbar').style.transform = `translateX(${duel.mine || wait ? 0 : -100}%) scaleX(${wait ? 0 : Math.min(1, duel.gap / GAP)})`; $('dbar').style.transformOrigin = duel.mine ? 'left' : 'right'; $('dbar').style.background = duel.mine ? '#5dffa0' : '#ff8a7a'; $('dtime').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; $('drule').textContent = duel.mine ? diz`Você escolhe o caminho: ${foe.name} vem atrás. Abra ${GAP} m e ganhe ${cash(PURSE[foe.tier - 1])}` : diz`Siga ${config.guide ? diz('a faixa no chão') : diz('a rota no radar')} e passe ${foe.name}. Quem abrir ${GAP} m, ou estiver na frente no fim, vence. Vale ${cash(PURSE[foe.tier - 1])}`;
   return null;
+}
+// No desafio, com o rival na frente, a rota é a dele: vai no radar e na faixa do chão. Com você na frente, não há rota
+let chaseWay = null, chaseIn = 0; const shownWay = () => duel ? chaseWay : way;
+function findFoe() {
+  if (!duel || duel.mine) { if (chaseWay) { chaseWay = null; stripKey = ''; } chaseIn = 0; return; }
+  if (--chaseIn <= 0) { chaseWay = chasePath(foe, world); chaseIn = chaseWay.known ? 6 : 30; } // fora do rastro a conta é pesada
+}
+// Nome e distância em cima do rival; no desafio, se ele sai da tela, uma seta na borda diz para que lado
+const tagAt = new THREE.Vector3();
+function foeTag() {
+  const el = $('foetag'), d = foe ? Math.hypot(foe.w.x - world.x, foe.w.z - world.z) : Infinity; if (el.hidden = !foe || !!hunt || cine.on || !!parade || !duel && (d > 160 || Math.abs(foe.w.y - world.y) > 3)) return;
+  camera.updateMatrixWorld(); const v = tagAt.copy(foe.a.root.position).setY(foe.a.root.position.y + 2).applyMatrix4(camera.matrixWorldInverse), W = innerWidth, H = innerHeight, P = camera.projectionMatrix.elements, deep = Math.max(1, -v.z);
+  let x = W / 2 * (1 + v.x * P[0] / deep), y = H / 2 * (1 - v.y * P[5] / deep); const seen = v.z < -1 && x > 70 && x < W - 70 && y > 60 && y < H - 60, a = seen ? Math.PI : Math.atan2(v.x, -v.z); if (el.hidden = !seen && !duel) return;
+  if (!seen) { x = W / 2 + Math.sin(a) * W * 0.36; y = Math.max(190, H / 2 - Math.cos(a) * H * 0.43); } else if (duel) y = Math.max(y, 190); // abaixo do placar
+  el.style.setProperty('--c', LOOKS[foe.name].color); el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; el.classList.toggle('off', !seen); el.firstElementChild.style.rotate = `${a}rad`; el.children[1].textContent = foe.name; el.lastElementChild.textContent = `${Math.round(d)} m`;
 }
 // ---------- Polícia (policia.js): correr demais num radar ou perto de uma viatura, ou dirigir com perigo perto dela, faz de você um procurado. Só na cidade. Quem bate ou raspa em viatura é perseguido sempre; por velocidade, só depois das primeiras medalhas (lawful) ----------
 const escapes = createEscapes(demo ? { get: () => null, set() {} } : store), clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`, COP = '#4d9dff';
@@ -363,7 +383,7 @@ function grid() {
   cine.stop(); flagged = false;
   race = build(event, world); race.rematch = rematch(event);
   [race.player, ...race.cars.slice(0, -1)].forEach((c, i) => Object.assign(actors[i], { w: c.w, input: c.input }));
-  enter('race', actors.slice(0, race.cars.length)); if (learning()) say([], 0); else introduce(); if (event.rain) { soak(); forecast.rain = 0.9; forecast.wet = forecast.cover = 1; } beeped = 4; boardIn = 0; awarded = false;
+  enter('race', actors.slice(0, race.cars.length)); if (learning()) say([], 0); else { introduce(); if (!race.drag) technique(); } if (event.rain) { soak(); forecast.rain = 0.9; forecast.wet = forecast.cover = 1; } beeped = 4; boardIn = 0; awarded = false;
   if (event === TEST) race.clock = beeped = 0; numeros.note('inicio', event === TEST ? 'teste' : event.id ?? 'rapida', 0, mine.spec.id); if (event !== TEST) numeros.step('largou');
   $('last').textContent = $('delta').textContent = '–'; $('delta').className = '';
 }
@@ -403,7 +423,7 @@ function fade(fn) { // escurece, troca de lugar e clareia
   if (fading) return; fading = true; document.body.classList.add('fade');
   setTimeout(async () => { try { await fn(); } catch (err) { console.error(err); openGarage(); } document.body.classList.remove('fade'); fading = false; }, 350);
 }
-function openGarage() { parade = null; cine.stop(); if (unsaved()) saveGame(); mode = 'garage'; car.root.visible = true; audio?.siren(null); endHunt(); mine?.wear.clean(); $('result').hidden = $('prompt').hidden = $('duel').hidden = true; foe = duel = null; view.scene = garage.scene; document.body.classList.remove('city', 'drag', 'span'); document.body.classList.add('menu'); syncMusic(); garage.enter(mine && firstBuy(mine.spec, mine.setup) ? 'tires' : null); grade('garagem'); polish(); }
+function openGarage() { nitro.reset(); nitroGlow.visible = false; parade = null; cine.stop(); if (unsaved()) saveGame(); mode = 'garage'; car.root.visible = true; audio?.siren(null); endHunt(); mine?.wear.clean(); $('result').hidden = $('prompt').hidden = $('duel').hidden = true; foe = duel = null; view.scene = garage.scene; document.body.classList.remove('city', 'drag', 'span'); document.body.classList.add('menu'); syncMusic(); garage.enter(mine && firstBuy(mine.spec, mine.setup) ? 'tires' : null); grade('garagem'); polish(); }
 const exitRace = () => fade(() => event.id ? toCity(event.at) : openGarage()); // corrida rápida volta para a garagem
 
 const spot = new THREE.SpotLight(0xdfe8ff, 900, 90, 0.6, 0.8, 1.4);
@@ -411,7 +431,10 @@ spot.position.set(0, 0.9, 2); spot.target.position.set(0, -0.6, 18); car.root.ad
 const fill = new THREE.PointLight(0xffb070, 5, 12); fill.position.set(0, 4, -4); car.root.add(fill);
 
 // ---------- Controles ----------
-const keys = new Set(), input = { steer: 0, throttle: 0, brake: 0, handbrake: false, nitro: false };
+const keys = new Set(), input = { steer: 0, throttle: 0, brake: 0, handbrake: false, nitro: false, pull: 1 };
+// Câmbio manual: E sobe, Q reduz. Fica de fora a arrancada, que tem o seu, e tudo o que o carro faz sozinho
+const manual = () => config.manual && !race?.drag && !parade && !(demo && race) && !(race && (race.clock < 0 || race.player.time !== null));
+function stick(d) { if (!manual()) return; const to = shift(car.gear, d, world.vx, car.top); if (to === car.gear) return; car.gear = to; car.cut = d > 0 ? 0.13 : 0.06; if (d > 0) audio?.shift(); }
 let audio = null;
 // o navegador só libera som depois do primeiro toque ou tecla
 let music = true, fresh = false; // fresh = este toque acabou de ligar o som
@@ -430,11 +453,11 @@ addEventListener('keydown', e => {
   if (!e.repeat && mode === 'garage') {
     if (e.code === 'KeyM') toggleMusic(); if (e.code === 'KeyN') nextTrack();
   }
-  if (mode === 'garage') { if (e.code === 'Escape') { e.preventDefault(); if (!e.repeat) openTitle(); } else if (e.code === 'KeyJ') { if (!e.repeat) garageTasks(); } else garage.key(e); return; }
+  if (mode === 'garage') { if (e.code === 'Escape') { e.preventDefault(); if (!e.repeat) openTitle(); } else if (e.code === 'KeyJ') { if (!e.repeat) garagePage('tasks'); } else garage.key(e); return; }
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
   if (!e.repeat) {
-    if (e.code === 'KeyR') reset(); if (e.code === 'KeyF') flashLights(); if (race?.drag && ['Space', 'KeyE'].includes(e.code)) race.shift = true;
-    if (e.code === 'Escape') { e.preventDefault(); return pause(); } if (e.code === 'KeyM') return pause('map'); if (e.code === 'KeyJ') return pause('tasks');
+    if (e.code === 'KeyR') reset(); if (e.code === 'KeyF') flashLights(); if (race?.drag && ['Space', 'KeyE'].includes(e.code)) race.shift = true; if (e.code === 'KeyE') stick(1); if (e.code === 'KeyQ') stick(-1);
+    if (e.code === 'Escape') { e.preventDefault(); return pause(); } if (e.code === 'KeyM') return pause('map'); if (e.code === 'KeyJ') return pause('tasks'); if (e.code === 'KeyP') return pause('phone');
     if (e.code === 'Enter' && !$('result').hidden && e.target.tagName !== 'BUTTON') onward().click();
     if (e.code === 'Enter' && mode === 'city') accept();
     if (e.code === 'KeyT' && mode === 'city') nextGoal();
@@ -448,7 +471,7 @@ $('leave').addEventListener('click', () => fade(openGarage)); $('tocity').addEve
 const suggest = () => { const e = nextMission(done, crowns); return spots.find(s => e && s.event === e) ?? spots[1]; };
 // Marcador: um destino livre, posto no mapa em cima da rua mais próxima do clique. Só existe enquanto é o destino
 const FLAG = '#c8ff4d', flag = { name: diz('Marcador'), at: [0, 0], color: FLAG, open: true, mark: true, back: null }, flagPole = new THREE.Group();
-function flagAt(x, z) { const [px, pz, py = 0] = snapRoad(x, z); if (goal !== flag) flag.back = goal; flag.at = [px, pz]; flag.y = py; flagPole.position.set(px, py, pz); goal = flag; }
+function flagAt(x, z) { const [px, pz, py = 0] = snapRoad(x, z); if (goal !== flag) flag.back = goal; flag.at = [px, pz]; flag.y = py; flagPole.position.set(px, py + ground(px, pz), pz); goal = flag; }
 const unmark = () => { goal = flag.back && flag.back.open !== false && !(flag.back.event && done[flag.back.event.id]) ? flag.back : suggest(); };
 const nextGoal = () => { const list = spots.filter(s => s.open); goal = list[(list.indexOf(goal) + 1) % list.length]; };
 // Ponto de evento sob o carro
@@ -497,6 +520,7 @@ function padMap(hits, dt) {
   if (hits.includes('X')) press('KeyT');
   if (hits.includes('A')) { const r = c.getBoundingClientRect(); grab = null; c.dispatchEvent(new MouseEvent('click', { clientX: r.left + aim[0], clientY: r.top + aim[1] })); }
 }
+let lookUp = false;
 function padFrame(dt) {
   const p = gamepad(), got = pad.read(p, dt), { hits, move } = got; if (!p) return;
   if (got.used) { usePad(true); if (navigator.userActivation?.hasBeenActive) wake(); document.body.classList.toggle('mudo', !audio); } // botão de controle não conta como toque para o navegador soltar o som
@@ -504,7 +528,7 @@ function padFrame(dt) {
   if (paused) { padMenu(got, dt); return pad.swallow(); }
   if (mode === 'garage') {
     garage.look(pad.rx * dt * 2.4, pad.ry * dt * 1.2); if (move) garage.pad(move); for (const b of ['LB', 'RB', 'A', 'B']) if (has(b)) garage.pad(b);
-    if (has('X')) $('test').click(); if (has('Y')) garageTasks(); if (has('View') && !$('quick').hidden) $('quick').click(); if (has('Menu')) openTitle(); if (has('RT')) $('rev').click(); if (has('L3')) toggleMusic(); if (has('R3')) nextTrack();
+    if (has('X')) $('test').click(); if (has('Y')) garagePage('tasks'); if (has('View') && !$('quick').hidden) $('quick').click(); if (has('Menu')) openTitle(); if (has('RT')) $('rev').click(); if (has('L3')) toggleMusic(); if (has('R3')) nextTrack();
     return pad.swallow();
   }
   if (has('Menu')) return pause(); if (has('View')) return pause('map');
@@ -514,9 +538,10 @@ function padFrame(dt) {
     if (performance.now() - shown > 700) { if (has('A')) (list.includes(document.activeElement) ? document.activeElement : onward()).click(); else if (has('B')) ($('tocity').hidden ? $('leave') : $('tocity')).click(); }
     return pad.swallow();
   }
-  if (has('Up')) return pause('map'); if (has('Down')) return pause('tasks'); if (has('Left')) saveConfig({ guide: !config.guide });
+  if (has('Up')) return pause('map'); if (has('Down')) return pause('tasks'); if (has('R3')) return pause('phone'); if (has('Left')) saveConfig({ guide: !config.guide });
   if (has('Y')) reset(); if (race?.drag && (has('X') || has('RB'))) race.shift = true;
-  if (has('RB') && !race?.drag) flashLights(); if (mode === 'city') { if (has('X')) accept(); if (has('Right')) nextGoal(); }
+  const up = pad.ry < -0.6; if (manual()) { if (has('RB')) stick(1); if (has('LB')) stick(-1); if (up && !lookUp) flashLights(); } else if (has('RB') && !race?.drag) flashLights(); lookUp = up; // no manual, RB e LB trocam de marcha, e o analógico direito fica com o farol (cima) e com olhar para trás (baixo)
+  if (mode === 'city') { if (has('X')) accept(); if (has('Right')) nextGoal(); }
 }
 function readInput() {
   if (parade) return Object.assign(input, autopilot(world, world.track.line, parade.v), { nitro: false, handbrake: false });
@@ -562,7 +587,7 @@ function onEvent(e) {
   if (e.type === 'shift') { audio?.shift(); flashShift(QUALITY[e.quality], SHADE[e.quality]); rumble(0.1, e.quality === 'perfect' ? 0.3 : 0.7, 0.4); }
   if (e.type === 'launch') { flashShift(TAKEOFF[e.quality], SHADE[e.quality]); $('talk').hidden = true; }
   if (e.type === 'broke') { audio?.crash(9); flashShift(diz('Motor quebrado'), '#ff6b6b'); }
-  if (e.type === 'hit') { scrape(e); audio?.crash(e.force); chase.hit(e.force); buzz = 0; rumble(0.2, e.force * 0.12, e.force * 0.2); }
+  if (e.type === 'hit') { scrape(e); audio?.crash(e.force); chase.hit(e.force); buzz = 0; rumble(e.daze ? 0.5 : 0.2, e.force * 0.12, e.force * 0.2); if (e.daze) flashShift(diz('Batida forte: motor falhando'), '#ff6b6b'); }
   if (e.type === 'lap') {
     $('last').textContent = fmt(e.time);
     if (!best || e.time < best.time) {
@@ -575,7 +600,7 @@ function onEvent(e) {
     const [word, color] = e.total >= 95 ? [diz('PERFEITA'), '#5dffa0'] : e.total >= 85 ? [diz('ÓTIMA'), '#5dffa0'] : e.total >= 70 ? [diz('BOA'), '#ffc53d'] : e.total >= 50 ? [diz('REGULAR'), '#ffc53d'] : learning() ? [diz('QUASE'), '#ffc53d'] : [diz('RUIM'), '#ff6b6b'];
     const h = $('corner').querySelector('h2'); h.textContent = `${word} +${e.points}`; h.style.color = color;
     [e.entry, e.apex, e.exit].forEach((v, i) => { cornerRows[i].querySelector('i').style.transform = `scaleX(${v / 100})`; cornerRows[i].querySelector('b').textContent = Math.round(v); });
-    $('corner').querySelector('p').textContent = e.tip;
+    cornerRows[1].firstElementChild.textContent = e.glided ? diz('De lado') : diz('Ápice'); $('corner').querySelector('p').textContent = e.tip;
     $('corner').classList.add('on'); clearTimeout(cornerTimer); cornerTimer = setTimeout(() => $('corner').classList.remove('on'), 2600);
   }
 }
@@ -595,10 +620,10 @@ const chevron = (g, x, y, h, k, color) => { g.save(); g.translate(x, y); g.rotat
 let radarOff = false;
 function hud(rpm, gear) {
   $('speed').textContent = Math.round(Math.abs(world.vx) * 3.6);
-  $('gear').textContent = world.vx < -0.5 ? 'R' : gear;
+  $('gear').textContent = world.vx < -0.5 ? 'R' : gear; $('gear').className = manual() ? hint(gear, world.vx, car.top) : '';
   $('rpm').firstChild.style.transform = `scaleX(${rpm / 8000})`;
   $('rpm').firstChild.style.background = rpm > 7000 ? '#ff4d5e' : '';
-  $('nitro').firstChild.style.transform = `scaleX(${world.nitro})`; $('nitro').firstChild.style.opacity = world.dry ? 0.4 : 1; // apagado: secou e ainda não dá para usar
+  $('nitro').firstChild.style.transform = `scaleX(${world.nitro})`; $('nitro').firstChild.style.opacity = world.dry || world.daze > 0 ? 0.4 : 1; // apagado: secou e ainda não dá para usar
   $('lap').textContent = world.lapOn ? fmt(world.lapT) : '0:00.00';
   $('points').textContent = world.score.toLocaleString(LOCALE);
   $('streak').textContent = world.streak > 1 ? diz`${world.streak} curvas seguidas, x${Math.min(5, world.streak)}` : '';
@@ -609,18 +634,18 @@ function hud(rpm, gear) {
   map.setTransform(2, 0, 0, 2, 0, 0); map.clearRect(0, 0, RADAR, RADAR); map.save(); // o dobro de pontos, para ficar nítido
   if (follow) { map.beginPath(); map.arc(C, C, rim, 0, 7); map.fillStyle = '#080a14d9'; map.fill(); map.clip(); }
   map.save(); map.translate(ox, oy); map.lineWidth = 1.4; map.strokeStyle = '#8b93ad'; map.stroke(lanePath); map.lineWidth = 6; map.strokeStyle = '#000a'; map.stroke(mapPath); map.lineWidth = 2.5; map.strokeStyle = '#cfd6ea'; map.stroke(mapPath); map.lineWidth = 6; map.strokeStyle = '#000a'; map.stroke(skyPath); map.lineWidth = 2.5; map.strokeStyle = SKY; map.stroke(skyPath);
-  if (!race && way) { map.beginPath(); map.moveTo(mx, my); for (let i = 1; i < way.pts.length; i++) map.lineTo(...mp(way.pts[i][0], way.pts[i][1])); map.lineJoin = 'round'; map.lineWidth = 8; map.strokeStyle = '#05060c'; map.stroke(); map.lineWidth = 4.5; map.strokeStyle = ROUTE; map.stroke(); }
+  const path = race ? null : shownWay()?.pts; if (path) { map.beginPath(); map.moveTo(mx, my); for (let i = 1; i < path.length; i++) map.lineTo(...mp(path[i][0], path[i][1])); map.lineJoin = 'round'; map.lineWidth = 8; map.strokeStyle = '#05060c'; map.stroke(); map.lineWidth = 4.5; map.strokeStyle = duel ? LOOKS[foe.name].color : ROUTE; map.stroke(); }
   map.restore();
   const dot = (w, color, r) => { map.fillStyle = color; map.beginPath(); const [px, py] = mp(w.x, w.z); map.arc(px + ox, py + oy, r, 0, 7); map.fill(); };
   if (race && ghostSpot) dot({ x: ghostSpot[0], z: ghostSpot[1] }, '#7fd8ff80', 4);
   if (race) race.cars.forEach(c => dot(c.w, c.player ? '#ffc53d' : LOOKS[c.name].color, c.player ? 5 : 4));
   else for (const s of spots) if (s !== goal && !s.home) dot({ x: s.at[0], z: s.at[1] }, s.open ? s.color : '#59607a', 4.5);
   if (!race) for (const r of RADARS) if (r !== goal) { const [px, py] = mp(...r.at); diamond(map, px + ox, py + oy, 6); map.fillStyle = r.color; map.fill(); }
-  if (!race && foe) { const [px, py] = mp(foe.w.x, foe.w.z); chevron(map, px + ox, py + oy, foe.w.h, 0.8, LOOKS[foe.name].color); }
+  if (!race && foe) { const [px, py] = mp(foe.w.x, foe.w.z), dx = px - mx, dy = py - my, f = duel && follow ? Math.min(1, (rim - 9) / Math.hypot(dx, dy)) : 1; chevron(map, mx + dx * f + ox, my + dy * f + oy, foe.w.h, duel ? 1.1 : 0.8, LOOKS[foe.name].color); } // no desafio ele nunca sai do radar
   if (!race) for (const c of patrols()) { const [px, py] = mp(c.w.x, c.w.z); if (c.block) { map.fillStyle = '#ff4d5e'; map.fillRect(px + ox - 3.5, py + oy - 3.5, 7, 7); } else chevron(map, px + ox, py + oy, c.w.h, hunt ? 0.8 : 0.6, copShade()); }
   map.restore(); if (!follow) return;
   map.beginPath(); map.arc(C, C, rim, 0, 7); map.lineWidth = 7; map.strokeStyle = '#05060c'; map.stroke(); map.lineWidth = 3; map.strokeStyle = '#cfd6ea'; map.stroke();
-  for (const s of new Set([spots.find(s => s.home), goal])) { // garagem e destino: fora do alcance, ficam na borda, do lado certo
+  if (!duel) for (const s of new Set([spots.find(s => s.home), goal])) { // garagem e destino: fora do alcance, ficam na borda, do lado certo
     const [px, py] = mp(...s.at), dx = px - mx, dy = py - my, f = Math.min(1, rim / Math.hypot(dx, dy)), x = C + dx * f, y = C + dy * f; map.lineWidth = 2.5; map.strokeStyle = s === goal ? '#fff' : '#05060c';
     if (s.home) house(map, x, y, 1); else { if (s.goals) diamond(map, x, y, 9); else { map.beginPath(); map.arc(x, y, 7, 0, 7); } map.fillStyle = s.color; map.fill(); map.stroke(); } }
   map.save(); map.translate(C, C); map.rotate(-world.h); map.beginPath(); for (const p of [[0, -10], [7, 8], [0, 4], [-7, 8]]) map.lineTo(...p); map.closePath(); map.lineWidth = 3; map.strokeStyle = '#05060c'; map.stroke(); map.fillStyle = '#fff'; map.fill(); map.restore();
@@ -630,7 +655,7 @@ const chiefsOf = e => new Intl.ListFormat(LOCALE).format([e.boss].flat().map(b =
 const placeName = (x, z, y = 0) => y > 0.5 && nearest(x, z, false, y).s?.[8] || diz(district(x, z, y)); // as rodovias suspensas têm nome próprio
 const climb = s => (s.at[3] ?? s.y ?? 0) > 3 && world.y < 3 ? diz(' Fica no viaduto: suba por uma das rampas, em laranja no mapa.') : '';
 const placeOf = e => e.title ?? venue(e.track).name;
-const describe = s => { const e = s.event; if (s.flee) { const b = escapes.best(s); return [s.name, s.open ? diz`Suma da vista da polícia, no nível ${s.level}. Bronze até ${clock(s.times[0])}, prata ${clock(s.times[1])} e ouro ${clock(s.times[2])}.${b ? diz` Seu tempo: ${clock(b)}` : ''}` : diz`Abre com ${NEED} medalhas`]; } if (s.mark) return [diz`Marcador: ${placeName(...s.at, s.y)}`, diz('Um lugar escolhido por você. Some quando você chega.')]; if (s.goals) { const b = radars.best(s), n = levelOf(s, b); return [diz`Radar: ${s.name}`, diz`Passe o mais rápido que puder, em qualquer sentido. Bronze ${s.goals[0]}, prata ${s.goals[1]} e ouro ${s.goals[2]} km/h. ${b ? diz`Seu recorde: ${b} km/h, ${n ? MEDALS[n].toLowerCase() : diz('ainda sem medalha')}` : diz('Você ainda não passou por aqui')}. ${n < 3 ? diz`As três metas pagam ${cash(2500)} no total` : diz('Todas as metas cumpridas')}`]; } return s.home ? [diz('Garagem'), diz('Trocar de carro ou modificar')] : [`${s.name}: ${placeOf(e)}`, s.open ? diz`${e.type === 'drag' ? diz`${STRIPS[e.track].length} metros`  : e.span ? e.tip : diz`${e.laps} volta${e.laps > 1 ? 's' : ''}`}. ${e.id === 'final' ? diz`Contra ${chiefsOf(e)}, os três melhores chefes` : e.boss ? `${BOSSES[e.boss].name}: ${BOSSES[e.boss].bio}` : { race: diz('Três rivais: Navalha, Neblina e Faísca'), time: diz('Vale a sua melhor volta'), line: diz('Vale a média das notas nas curvas'), curve: diz('Largada em movimento. Vale a nota da freada, do traçado e da saída de cada curva'), drag: diz('Três rivais e marcha na mão: troque na faixa verde') }[e.type]}. ${['race', 'drag'].includes(e.type) ? diz`Rivais no nível ${tierOf(done)} de ${TIERS}. ` : ''}${e.rain ? diz('Pista molhada: menos aderência para todos, então freie mais cedo. ') : ''}${e.boss ? done[e.id] ? diz('Você já venceu. Vencer de novo') : diz('Só a vitória vale: ela') : diz`Sua medalha: ${done[e.id] ? MEDALS[done[e.id]] : diz('nenhuma')}. O ouro`} paga ${cash(pay(e, done[e.id] ?? 0, 3))}` : e.id === 'final' ? diz`Fechado: vença todos os chefes. ${region(e).some(o => done[o.id]) ? diz`Ainda faltam ${chiefsOf({ boss: region(e).filter(o => !done[o.id]).map(o => o.boss) })}` : diz('São nove, um por circuito')}` : e.boss ? diz`Fechado: falta medalha neste circuito em ${new Intl.ListFormat(LOCALE).format(region(e).filter(o => !done[o.id]).map(o => typeOf(o).name.toLowerCase()))}` : diz`Fechado: precisa de ${e.need} estrelas, você tem ${stars(done)}`]; };
+const describe = s => { const e = s.event; if (s.flee) { const b = escapes.best(s); return [s.name, s.open ? diz`Suma da vista da polícia, no nível ${s.level}. Bronze até ${clock(s.times[0])}, prata ${clock(s.times[1])} e ouro ${clock(s.times[2])}.${b ? diz` Seu tempo: ${clock(b)}` : ''}` : diz`Abre com ${NEED} medalhas`]; } if (s.mark) return [diz`Marcador: ${placeName(...s.at, s.y)}`, diz('Um lugar escolhido por você. Some quando você chega.')]; if (s.goals) { const b = radars.best(s), n = levelOf(s, b); return [diz`Radar: ${s.name}`, diz`Passe o mais rápido que puder, em qualquer sentido. Bronze ${s.goals[0]}, prata ${s.goals[1]} e ouro ${s.goals[2]} km/h. ${b ? diz`Seu recorde: ${b} km/h, ${n ? MEDALS[n].toLowerCase() : diz('ainda sem medalha')}` : diz('Você ainda não passou por aqui')}. ${n < 3 ? diz`As três metas pagam ${cash(2500)} no total` : diz('Todas as metas cumpridas')}`]; } return s.home ? ['Boxe 9', diz('Trocar de carro ou modificar')] : [`${s.name}: ${placeOf(e)}`, s.open ? diz`${e.type === 'drag' ? diz`${STRIPS[e.track].length} metros`  : e.span ? e.tip : diz`${e.laps} volta${e.laps > 1 ? 's' : ''}`}. ${e.id === 'final' ? diz`Contra ${chiefsOf(e)}, os três melhores chefes` : e.boss ? `${BOSSES[e.boss].name}: ${BOSSES[e.boss].bio}` : { race: diz('Três rivais: Navalha, Neblina e Faísca'), time: diz('Vale a sua melhor volta'), line: diz('Vale a média das notas nas curvas'), curve: diz('Largada em movimento. Vale a nota da freada, do traçado e da saída de cada curva'), drag: diz('Três rivais e marcha na mão: troque na faixa verde') }[e.type]}. ${['race', 'drag'].includes(e.type) ? diz`Rivais no nível ${tierOf(done)} de ${TIERS}. ` : ''}${e.rain ? diz('Pista molhada: menos aderência para todos, então freie mais cedo. ') : ''}${e.boss ? done[e.id] ? diz('Você já venceu. Vencer de novo') : diz('Só a vitória vale: ela') : diz`Sua medalha: ${done[e.id] ? MEDALS[done[e.id]] : diz('nenhuma')}. O ouro`} paga ${cash(pay(e, done[e.id] ?? 0, 3))}` : e.id === 'final' ? diz`Fechado: vença todos os chefes. ${region(e).some(o => done[o.id]) ? diz`Ainda faltam ${chiefsOf({ boss: region(e).filter(o => !done[o.id]).map(o => o.boss) })}` : diz('São nove, um por circuito')}` : e.boss ? diz`Fechado: falta medalha neste circuito em ${new Intl.ListFormat(LOCALE).format(region(e).filter(o => !done[o.id]).map(o => typeOf(o).name.toLowerCase()))}` : diz`Fechado: precisa de ${e.need} estrelas, você tem ${stars(done)}`]; };
 // Caminho pelas ruas até o destino. A conta pesada só é refeita quando o destino muda; com o carro andando, basta seguir a árvore
 const level = s => s.at[3] ?? s.y ?? 0; let way = null, wayTree = null, wayKey = '', wayIn = 0, reach = null;
 function findWay(now) {
@@ -647,13 +672,13 @@ function cityHud(dt) {
   flagPole.visible = goal === flag; if (goal === flag) flag.light.material.opacity = 0.7 * clamp((Math.hypot(flag.at[0] - world.x, flag.at[1] - world.z) - 14) / 40, 0, 1);
   const s = here(), p = $('prompt'), left = (dx, dz, h) => Math.atan2(dx * Math.cos(h) - dz * Math.sin(h), dx * Math.sin(h) + dz * Math.cos(h));
   findWay(); const to = way ? ahead(way.pts, 45) : goal.at, [dx, dz] = [to[0] - world.x, to[1] - world.z]; // a seta aponta para o caminho, não para o destino em linha reta
-  const near = duelHud(); if (talkFor > 0 && (talkFor -= dt) <= 0) $('talk').hidden = true; p.hidden = !s;
+  findFoe(); foeTag(); const near = duelHud(); if (talkFor > 0 && (talkFor -= dt) <= 0) $('talk').hidden = true; p.hidden = !s;
   if (near !== null && !s) {
     p.hidden = false; $('talk').hidden = true; $('pkey').hidden = true; $('pname').textContent = diz`${foe.name}, de ${rideOf(foe)}`; $('pinfo').textContent = near ? diz`${near} para desafiar` : diz`Quem abrir ${GAP} metros vence. Vale ${cash(PURSE[foe.tier - 1])}`;
   } else if (s) {
     const text = describe(s);
     $('pname').textContent = text[0]; $('pinfo').textContent = s.event?.id === LESSON && !done[LESSON] ? diz`Duas voltas contra três rivais. Chegue entre os três primeiros e ganhe até ${cash(s.event.prize)}` : text[1]; $('pkey').hidden = !s.open; $('pkey').lastChild.textContent = s.flee ? diz(' para começar a fuga') : diz(' para entrar');
-  } else if (!hunt && !stars(done) && goal.event?.id === LESSON) { // primeira saída: como chegar à primeira corrida
+  } else if (!hunt && !duel && !stars(done) && goal.event?.id === LESSON) { // primeira saída: como chegar à primeira corrida
     p.hidden = false; $('pkey').hidden = true; $('pname').textContent = diz('Sua primeira corrida'); $('pinfo').textContent = way?.meters < 60 ? diz`É logo ali: pare dentro do círculo e aperte ${padOn ? 'X' : 'Enter'}` : diz`Siga a ${config.guide ? diz('faixa amarela no chão') : diz('seta amarela no alto da tela')}, por ${far(goal)}. ${padOn ? diz('Gatilho direito acelera, esquerdo freia') : diz('W acelera, S freia, A e D viram')}`;
   }
   $('where').textContent = placeName(world.x, world.z, world.y); $('stars').textContent = diz`${stars(done)} de ${EVENTS.length * 3} estrelas, ${cash(shop.money)}`;
@@ -681,18 +706,25 @@ function advice(spec, setup) {
   if (firstBuy(spec, setup)) return diz('Boa primeira compra: pneus de Rua. Com mais aderência, você sai mais rápido de cada curva.');
   const e = nextMission(done, crowns); return diz`Próxima missão: ${typeOf(e).name}, ${placeOf(e)}. ${how(e)}.`;
 }
-const STRIP = 30, strip = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide })); let stripWay = null, stripKey = '', stripPath = [];
+const STRIP = 50, stripColor = new THREE.Color(), strip = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide })); let stripWay = null, stripKey = '', stripPath = [];
 { const g = strip.geometry, ix = []; for (let i = 0; i < STRIP - 1; i++) ix.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2); g.setIndex(ix); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(STRIP * 6), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(STRIP * 8), 4)); strip.frustumCulled = false; strip.renderOrder = 4; strip.visible = false; scene.add(strip); }
 // A faixa fica parada no asfalto e só é refeita quando o destino muda ou o carro sai do caminho
 function paintStrip() {
-  strip.visible = !race && !parade && !duel && !hunt && !cine.on && config.guide && novice() && !!way; if (!strip.visible || stripWay === way) return; stripWay = way;
+  const way = shownWay(), key = duel ? 'duel' : wayKey, long = duel ? STRIP : 30; // no desafio, 150 m na cor do rival, para qualquer piloto; no passeio, 90 m até a terceira medalha
+  strip.visible = !race && !parade && !hunt && !cine.on && config.guide && (!!duel || novice()) && !!way; if (!strip.visible || stripWay === way) return; stripWay = way;
   const near = () => stripPath.reduce((m, [x, z, y], i) => { const d = Math.hypot(x - world.x, z - world.z) + Math.abs(y - world.y) * 3; return d < m[0] ? [d, i] : m; }, [Infinity, 0]);
-  let [off, at] = stripKey === wayKey ? near() : [Infinity]; if (off > 18) { stripKey = wayKey; stripPath = lane(way.pts, 1e4); [off, at] = near(); }
-  const { position: p, color: c } = strip.geometry.attributes, pts = stripPath.slice(at, at + STRIP); strip.geometry.setDrawRange(0, Math.max(0, pts.length - 1) * 6);
-  pts.forEach(([x, z, y, u, v], i) => { const a = 0.8 * clamp((i - 1) / 3, 0, 1) * clamp((pts.length - 1 - i) / 8, 0, 1); for (const s of [0, 1]) { const w = s ? -0.45 : 0.45; p.setXYZ(2 * i + s, x - v * w, y + 0.05, z + u * w); c.setXYZW(2 * i + s, 1, 0.56, 0.05, a); } }); p.needsUpdate = c.needsUpdate = true;
+  let [off, at] = stripKey === key ? near() : [Infinity]; if (off > 18 || duel && at + long >= stripPath.length) { stripKey = key; stripPath = duel ? lane(way.pts.slice(1), 1e4).slice(3) : lane(way.pts, 1e4); [off, at] = near(); } // no desafio ela já nasce na mão da direita, sem o cotovelo da saída
+  const { position: p, color: c } = strip.geometry.attributes, pts = stripPath.slice(at, at + long); stripColor.setRGB(1, 0.56, 0.05); if (duel) stripColor.set(LOOKS[foe.name].color); strip.geometry.setDrawRange(0, Math.max(0, pts.length - 1) * 6);
+  pts.forEach(([x, z, y, u, v], i) => { const a = (duel ? 0.62 : 0.8) * clamp((i - 1) / 3, 0, 1) * clamp((pts.length - 1 - i) / 8, 0, 1); for (const s of [0, 1]) { const w = s ? -0.45 : 0.45; p.setXYZ(2 * i + s, x - v * w, y + 0.05 + ground(x - v * w, z + u * w), z + u * w); c.setXYZW(2 * i + s, stripColor.r, stripColor.g, stripColor.b, a); } }); p.needsUpdate = c.needsUpdate = true;
 }
 // Na primeira prova de cada tipo, uma frase diz o que vale
 const BRIEF = { line: diz('Sem rivais. Cada curva vale nota pela freada, pelo traçado e pela saída: siga a faixa e freie quando ela ficar vermelha.'), time: diz('Sem rivais. Vale a sua melhor volta: freie com o carro reto e saia forte das curvas.'), curve: diz('O carro já larga andando. Cada curva vale nota pela freada, pelo traçado e pela saída.') };
+// Uma vez por sessão, em cada carro que rende de lado, como usar a técnica dele
+const taughtCars = new Set();
+function technique() {
+  const style = styleOf(car.id); if (!style || taughtCars.has(car.id)) return; taughtCars.add(car.id); const key = padOn ? 'B' : diz('Espaço');
+  $('talk').textContent = style === 'rali' ? diz`Carro de rali: vire, toque no freio de mão (${key}) e pise fundo. De lado ele anda mais e enche o nitro` : diz`Traseira solta: vire e toque no freio de mão (${key}). De lado ele abre mais, mas enche o nitro`; $('talk').hidden = false; talkFor = 7;
+}
 const firstOf = type => !EVENTS.some(e => e.type === type && done[e.id]);
 // Primeira corrida: no lugar dos recados, a aula. Cada frase fica pelo menos meio segundo, menos a de frear, que entra na hora
 const learning = () => event.id === LESSON && !done[LESSON]; let taught = 0;
@@ -751,7 +783,7 @@ function raceHud(dt) {
     note = `${won ? diz`Você ganhou ${cash(won)}. ` : ''}${got > old ? `+${got - old} ${got - old > 1 ? diz('estrelas') : diz('estrela')}. ` : ''}${more ? diz`${more > 1 ? diz`${more} eventos novos abertos` : diz('Evento novo aberto')} na cidade!` : next ? diz`${next.need - stars(done) > 1 ? diz`Faltam ${next.need - stars(done)} estrelas` : diz('Falta 1 estrela')} para o próximo evento.` : ''}`;
   }
   if (race.rematch && got && !crowns.has(event.id)) { crowns.add(event.id); shop.earn(event.prize); if (!demo) store.set('ucg-coroas', [...crowns]); shop.legend = crowns.size === CROWNS.length; note = diz`Coroa ${crowns.size} de ${CROWNS.length}! Você ganhou ${cash(won + event.prize)}. ${shop.legend ? diz('A cidade tem uma lenda: a pintura Ouro da Lenda está na garagem, na aba Pintura.') : ''}`; }
-  tally.races++; if (['race', 'drag'].includes(type) && !pos) tally.wins++; saveGame(); numeros.note('fim', event.id ?? 'rapida', got, mine.spec.id); numeros.step('terminou'); if (got && event.id) numeros.step(event.boss ? 'chefe' : 'medalha');
+  tally.races++; if (event.id === 'final' && pos && !old) tally.lost++; if (['race', 'drag'].includes(type) && !pos) tally.wins++; saveGame(); numeros.note('fim', event.id ?? 'rapida', got, mine.spec.id); numeros.step('terminou'); if (got && event.id) numeros.step(event.boss ? 'chefe' : 'medalha');
   if (event.span && race.parts.length) { const mean = [0, 1, 2].map(k => race.parts.reduce((s, p) => s + p[k], 0)), k = mean.indexOf(Math.min(...mean)); if (got < 3) note += diz` ${[diz('Sua freada pode melhorar: freie mais tarde, forte e reto'), diz('Chegue mais perto da faixa por dentro da curva'), diz('Segure um pouco a entrada e acelere mais cedo na saída')][k]}. Enter repete.`; }
   if (race.drag) note += ` ${player.out ? diz('O motor não aguentou: troque antes de o ponteiro chegar ao vermelho.') : diz`${TAKEOFF[player.launch]}. Trocas perfeitas: ${player.shifts.filter(q => q === 'perfect').length} de ${player.shifts.length}.`}`;
   if (tierOf(done) > was) note += diz` Os rivais melhoraram: agora correm no nível ${tierOf(done)} de ${TIERS}, então cuide do seu carro.`;
@@ -775,7 +807,7 @@ function panel(name) {
   if (name === root()) homeInfo(); if (name === 'leave') leaveInfo(); if (name === 'end') fillEnd(); $('tend').hidden = !done.final;
   if (name === 'map') { aim = null; seen = goal; eye.zoom = 1; bigMap(); }
   if (name === 'config') { $('clang').disabled = mode !== 'garage'; $('lnote').textContent = mode === 'garage' ? diz('O jogo reabre no idioma escolhido, sem perder nada.') : diz('Para trocar o idioma, volte ao menu principal.'); }
-  if (name === 'saves') return saves();
+  if (name === 'saves') return saves(); if (name === 'phone') return phone.show(); phone.hide();
   if (name === 'tasks') { tasks(); if (!$('kgo').hidden) return $('kgo').focus(); }
   panels.find(p => !p.hidden).querySelector('button, input').focus();
 }
@@ -790,7 +822,7 @@ function pause(name = 'main') {
 // O que cada opção traz, embaixo do nome dela, e a carreira em números no canto
 const total = EVENTS.length * 3, meter = f => { const i = make('i', '', { className: 'meter' }); i.style.setProperty('--f', `${f * 100}%`); return i; };
 function homeInfo() {
-  const next = nextMission(done, crowns), town = mode === 'city', hints = { play: diz('Escolha o carro e saia para a cidade'), tasks: next ? diz`Próxima: ${typeOf(next).name}, ${placeOf(next)}` : diz('Ouro em todos os eventos'), config: diz('Imagem, som, horário e clima'), saves: diz`Perfil ${slot} em uso`, credits: diz('Quem fez os carros, os sons e a cidade'), end: diz('Seus números e o que falta conquistar'),
+  const next = nextMission(done, crowns), town = mode === 'city', hints = { play: diz('Escolha o carro e saia para a cidade'), tasks: next ? diz`Próxima: ${typeOf(next).name}, ${placeOf(next)}` : diz('Ouro em todos os eventos'), config: diz('Imagem, som, horário e clima'), phone: town && phone.coming ? diz`Mensagem nova: ${phone.coming.from}` : diz('As conversas da história'), saves: diz`Perfil ${slot} em uso`, news: NEWS[0][1], credits: diz('Quem fez os carros, os sons e a cidade'), end: diz('Seus números e o que falta conquistar'),
     resume: town ? diz('Voltar para a rua') : diz('Voltar para a pista'), map: town && goal ? diz`Seu destino está a ${far(goal)}` : diz('Ver o circuito'), save: demo ? diz('Na demonstração nada fica salvo') : keeper.at ? diz`Último salvamento: ${savedAt(keeper.at)}` : diz('Grava o progresso deste perfil'), quit: town ? diz('Volta para a garagem') : event === TEST ? diz('O teste acaba aqui') : diz('Esta prova não vai contar') };
   for (const s of menu.querySelectorAll('[data-hint]')) s.textContent = hints[s.dataset.hint] ?? '';
   const facts = [[diz('Estrelas'), diz`${stars(done)} de ${total}`, stars(done) / total], [diz('Chefes'), diz`${beaten(done)} de ${9}`, beaten(done) / 9], ...(done.final ? [[diz('Coroas'), diz`${crowns.size} de ${CROWNS.length}`, crowns.size / CROWNS.length]] : []), [diz('Dinheiro'), cash(shop.money)], [diz('Carro'), CARS.find(c => c.id === car.id)?.name]];
@@ -807,7 +839,13 @@ $('lquit').addEventListener('click', () => { keeper.undo(); goHome(); });
 $('save').addEventListener('click', () => { const ok = saveGame(''); homeInfo(); if (!ok) $('save').lastChild.textContent = diz('Não consegui salvar: o navegador recusou'); });
 // Missões: a próxima, o caminho da carreira e tudo o que há para fazer. Escolher uma marca o destino e volta para a rua
 const onTasks = () => paused && !$('klist').closest('section').hidden, make = (tag, text, more) => Object.assign(document.createElement(tag), { textContent: text }, more);
-function garageTasks() { if (paused || fading || document.body.classList.contains('fade')) return; paused = true; menu.showModal(); panel('tasks'); direct = true; }
+$('nlist').append(...NEWS.map(([day, name, list], i) => {
+  const d = make('details', '', { open: !i }), top = make('summary', name), ul = make('ul', ''); top.append(make('time', new Date(`${day}T12:00`).toLocaleDateString(LOCALE, { dateStyle: 'long' }), { dateTime: day })); ul.append(...list.map(t => make('li', t))); d.append(top, ul); return d;
+}));
+function garagePage(name) { if (paused || fading || document.body.classList.contains('fade')) return; paused = true; menu.showModal(); direct = false; panel(name); direct = true; }
+// O celular: as conversas da história. O que já foi lido fica no perfil
+const onPhone = () => paused && !$('plog').closest('section').hidden, story = createStory(demo ? null : store.get('ucg-historia'), picks => { if (!demo) store.set('ucg-historia', picks); });
+const phone = createPhone({ story, now: () => ({ street: mode === 'city', raced: Object.keys(done).length > 0, done, crowns: crowns.size, lost: tally.lost }), ring: () => audio?.ding(), open: () => pause('phone'), close: () => resume() });
 function pick(s) { goal = s; resume(); if (mode === 'city') audio?.ding(); }
 function tasks() {
   const next = nextMission(done, crowns), now = race && event.id ? event : next, spot = e => spots.find(s => s.event === e), busy = !!race;
@@ -828,10 +866,10 @@ let parade = null; // { v } = o carro anda sozinho pela linha ideal, sem trânsi
 const TOUR = [['porto', 0.3], ['c122', 0.55], ['historico', 0.35], ['chinatown', 0.3], ['orla', 0.4], ['industrial', 0.45], ['serra', 0.5], ['via', 0.2], ['anel', 0.6]];
 function cruise(id, f) {
   const track = trackOf(trackBy(id), mine.spec.id, fitted(mine.setup, id)), i = Math.round(f * track.N) % track.N; Object.assign(world, createWorld(track)); place(world, i, track.line[i]); spots[1].light.parent.parent.visible = false;
-  parade = { v: track.ideal.v.map(v => Math.min(v * 0.6, 34)) }; world.vx = parade.v[i]; settle(world); mark(car); acc = 0; street.full(world.x, world.z, world.y); snap();
+  parade = { v: track.ideal.v.map(v => Math.min(v * 0.6, 34)) }; world.vx = parade.v[i]; settle(world); mark(car); acc = 0; street.full(world.x, world.z, world.y + ground(world.x, world.z)); snap();
 }
 function ending() {
-  if (paused || fading || race && race.player.time === null) return void (finale = 1); // no meio de outra coisa: espera
+  if (paused || fading || race && !awarded) return void (finale = 1); // no meio de outra coisa: espera
   fade(async () => {
     await toCity(); live = [car]; for (const a of actors.slice(1)) a.root.visible = false; flagged = false;
     for (let i = 0; i < 80; i++) forecast.step(0.1, 'limpo', 'Centro', 'manha');
@@ -878,25 +916,27 @@ function openTitle() {
   showTitle();
 }
 function showTitle() { paused = true; document.body.classList.add('title'); menu.showModal(); panel('title'); }
-function resume() { paused = direct = false; aim = null; document.body.classList.remove('title'); menu.close(); document.activeElement?.blur(); }
+function resume() { phone.hide(); paused = direct = false; aim = null; document.body.classList.remove('title'); menu.close(); document.activeElement?.blur(); }
 menu.addEventListener('close', () => { if (!menu.open) resume(); });
 $('play').addEventListener('click', resume); $('tomenu').addEventListener('click', openTitle);
 $('resume').addEventListener('click', resume); $('eplay').addEventListener('click', resume); $('quit').addEventListener('click', () => { if (mode === 'city') return unsaved() || hunt || duel ? panel('leave') : goHome(); resume(); exitRace(); });
 for (const p of menu.querySelectorAll('.page')) { // de uma página para a outra sem voltar ao menu
   const tabs = make('nav', '', { className: 'tabs' }); tabs.setAttribute('aria-label', diz('Páginas do menu'));
-  for (const [id, name, k] of [['tasks', diz('Missões'), 'J'], ['map', diz('Mapa'), 'M'], ['config', diz('Configurações')]]) {  const b = make('button', `${name} `); b.dataset.open = id; if (k) { const q = make('kbd', k); q.dataset.pad = ''; b.append(q); } if (id === p.dataset.panel) b.setAttribute('aria-current', 'page'); tabs.append(b); }
+  for (const [id, name, k] of [['tasks', diz('Missões'), 'J'], ['map', diz('Mapa'), 'M'], ['phone', diz('Mensagens'), 'P'], ['config', diz('Configurações')]]) {  const b = make('button', `${name} `); b.dataset.open = id; if (k) { const q = make('kbd', k); q.dataset.pad = ''; b.append(q); } if (id === p.dataset.panel) b.setAttribute('aria-current', 'page'); tabs.append(b); }
   for (const [side, b] of [['prepend', 'LB'], ['append', 'RB']]) { const q = make('kbd', ''); q.dataset.pad = b; tabs[side](q); }
   p.firstChild.append(tabs);
 }
 menu.addEventListener('pointerover', e => e.target.closest('.root button')?.focus({ preventScroll: true })); // mouse e setas acendem a mesma opção
 menu.addEventListener('focusin', e => { if (e.target.tagName === 'BUTTON') audio?.tick(); });
-$('totasks').addEventListener('click', garageTasks);
+$('totasks').addEventListener('click', () => garagePage('tasks'));
 for (const b of menu.querySelectorAll('[data-open]')) b.addEventListener('click', () => panel(b.dataset.open));
 function pauseKey(e) {
   const open = panels.find(p => !p.hidden), end = panels.find(p => p.dataset.panel === 'end'), main = open.classList.contains('root'), dir = { ArrowDown: 1, ArrowUp: -1 }[e.code];
   if (e.code === 'Escape') { e.preventDefault(); if (!e.repeat) main && open.dataset.panel !== 'leave' ? resume() : panel('main'); }
   else if (main && dir) { e.preventDefault(); const list = [...open.querySelectorAll('button:not([hidden])')]; list[(list.indexOf(document.activeElement) + dir + list.length) % list.length].focus(); }
+  else if (onPhone() && dir) { e.preventDefault(); phone.move(dir); }
   else if (e.code === 'KeyJ' && !e.repeat && end.hidden) onTasks() ? resume() : panel('tasks');
+  else if (e.code === 'KeyP' && !e.repeat && mode !== 'garage' && end.hidden) onPhone() ? resume() : panel('phone');
   else if (e.code === 'KeyM' && !e.repeat && mode !== 'garage' && end.hidden) onScreen() ? resume() : panel('map');
   else if (onScreen()) {
     const go = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.code];
@@ -906,7 +946,7 @@ function pauseKey(e) {
   }
 }
 // O mapa inteiro: norte para cima, como no minimapa
-const PLACES = [['Serra', 350, 920], ['Via Expressa', -400, -900], ['Orla', 290, -640], ['Centro Histórico', -470, 715], ['Bairro do Neon', 330, 145], ['Centro', 660, 345], ['Porto', 165, -375], ['Zona Industrial', 1130, -345], ['Chinatown', -470, -345], ['Rodovia Leste', -1620, 420], ['Rodovia Oeste', 2220, 260]];
+const PLACES = [['Serra', 350, 920], ['Via Expressa', -400, -900], ['Orla', 290, -640], ['Centro Histórico', -470, 715], ['Bairro do Neon', 330, 145], ['Centro', 660, 345], ['Porto', 165, -375], ['Zona Industrial', 1130, -345], ['Chinatown', -470, -345], ['Rodovia Leste', -1620, 420], ['Rodovia Oeste', 2350, 860], ['Autódromo', 2230, 60]];
 let onMap = null; // metros → pixels do mapa grande
 const eye = { zoom: 1, k: 1, x: 0, z: 0 }; // aproximação, pixels por metro e o ponto da cidade no meio do mapa
 const onScreen = () => paused && !$('big').closest('section').hidden;
@@ -932,7 +972,7 @@ function bigMap() {
   g.fillStyle = '#0d2b3f'; g.fillRect(0, sea, w, h - sea); g.fillStyle = '#15291f'; g.fillRect(0, 0, w, hills); g.fillStyle = '#151826'; line(trackBy('orla').pts); g.fill();
   const via = trackBy('via').pts; for (const high of [false, true]) for (const [grow, dark] of [[2.5, 1], [0, 0]]) for (const r of ROADS) { if (HIGHS.has(r) !== high) continue; const big = r[0] === via[0], thin = LANES.has(r); if (!thin || !dark) road(r, Math.max(big ? 5 : thin ? 1.5 : 3, (big ? 29 : thin ? 7.6 : 17) * k) + grow, dark ? '#05060c' : big ? '#8f9bbd' : thin ? '#8b93ad' : high ? SKY : '#cfd6ea'); } // os viadutos passam por cima de tudo
   g.setLineDash([Math.max(3, 14 * k), Math.max(3, 12 * k)]); g.lineCap = 'butt'; for (const t of TUNNELS) road(Array.from({ length: t.n + 1 }, (_, i) => t.track.pts[(t.from + i) % t.track.N]), Math.max(3, 17 * k), '#0b0d16'); g.setLineDash([]); g.lineCap = 'round'; // túneis tracejados
-  if (race) road(stretch(event), Math.max(4.5, 9 * k), '#ffc53d'); else { findWay(true); if (way) for (const [wide, color] of [[Math.max(8, 9 * k + 5), '#05060c'], [Math.max(4.5, 9 * k), ROUTE]]) road(way.pts, wide, color); }
+  if (race) road(stretch(event), Math.max(4.5, 9 * k), '#ffc53d'); else { findWay(true); const to = shownWay(); if (to) for (const [wide, color] of [[Math.max(8, 9 * k + 5), '#05060c'], [Math.max(4.5, 9 * k), duel ? LOOKS[foe.name].color : ROUTE]]) road(to.pts, wide, color); }
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `italic bold ${clamp(h / 42, 12, 19)}px Bahnschrift, Arial`; g.lineWidth = 5; g.strokeStyle = '#05060c';
   for (const [place, x, z] of PLACES) { const p = onMap(x, z), name = diz(place); g.strokeText(name, ...p); g.fillStyle = '#fff'; g.fillText(name, ...p); }
   const dot = (p, r, color, rim) => { g.beginPath(); g.arc(...onMap(...p), r, 0, 7); g.fillStyle = color; g.fill(); g.lineWidth = rim ? 3 : 2; g.strokeStyle = rim ?? '#05060c'; g.stroke(); };
@@ -966,8 +1006,8 @@ addEventListener('resize', () => { if (paused && !$('big').closest('section').hi
 // Configurações: valem na hora e ficam salvas
 function applyConfig() {
   const smooth = config.quality < 0.5 ? 0 : config.quality < 0.75 ? 2 : 4; for (const t of [composer.renderTarget1, composer.renderTarget2]) if (t.samples !== smooth) { t.samples = smooth; t.dispose(); }
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5) * config.quality); resize(); town.detail?.(config.quality); polish(); audio?.volume(config.sound); syncMusic();
-  for (const id of ['sound', 'music']) { const i = $('c' + id), v = `${Math.round(config[id] * 100)}%`; i.value = config[id]; i.style.setProperty('--v', v); i.nextElementSibling.textContent = v; } $('cguide').checked = config.guide; $('crumble').checked = config.rumble; $('cghost').checked = config.ghost; $('cstats').checked = config.stats; $('cmotion').checked = config.motion; $('cblur').checked = config.blur; $('cweather').value = config.weather; $('chour').value = config.hour; for (const b of $('cquality').children) b.setAttribute('aria-pressed', b.value ? !config.auto && +b.value === config.quality : config.auto);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5) * config.quality); resize(); town.detail?.(config.quality); polish(); effects.rich = config.quality; audio?.volume(config.sound); syncMusic();
+  for (const id of ['sound', 'music']) { const i = $('c' + id), v = `${Math.round(config[id] * 100)}%`; i.value = config[id]; i.style.setProperty('--v', v); i.nextElementSibling.textContent = v; } $('cguide').checked = config.guide; $('crumble').checked = config.rumble; $('cghost').checked = config.ghost; $('cstats').checked = config.stats; $('cmotion').checked = config.motion; $('cblur').checked = config.blur; $('cgear').value = config.manual ? 'm' : 'a'; { const k = $('dflash').firstElementChild; k.dataset.pad = config.manual ? 'R ↑' : 'RB'; if (padOn) k.textContent = label(k.dataset.pad, gamepad()?.id); } $('cweather').value = config.weather; $('chour').value = config.hour; for (const b of $('cquality').children) b.setAttribute('aria-pressed', b.value ? !config.auto && +b.value === config.quality : config.auto);
   if (mode === 'city' && traffic.length > crowd()) { traffic.length = crowd(); for (const a of actors.slice(4 + traffic.length)) a.root.visible = false; cast(); } // baixou no meio da rua: o trânsito já diminui
   $('cauto').textContent = config.auto ? diz`Automática (${{ 1: diz('alta'), 0.75: diz('média'), 0.5: diz('baixa') }[config.quality] ?? diz('mínima')})` : diz('Automática');
 }
@@ -981,7 +1021,7 @@ $('clang').value = lang; $('clang').addEventListener('change', e => setLang(e.ta
 if (!demo && store.get('ucg-config')?.lang !== lang) store.set('ucg-config', { ...config, lang }); // a escolha do navegador fica guardada
 const saveConfig = change => { Object.assign(config, change); applyConfig(); if (!demo) store.set('ucg-config', config); };
 $('csound').addEventListener('input', e => saveConfig({ sound: +e.target.value })); $('csound').addEventListener('change', () => audio?.beep()); // um toque para ouvir o volume novo
-$('chour').addEventListener('change', e => saveConfig({ hour: e.target.value })); $('cweather').addEventListener('change', e => saveConfig({ weather: e.target.value })); $('cmusic').addEventListener('input', e => saveConfig({ music: +e.target.value })); $('cguide').addEventListener('change', e => saveConfig({ guide: e.target.checked })); $('cghost').addEventListener('change', e => saveConfig({ ghost: e.target.checked })); $('cmotion').addEventListener('change', e => saveConfig({ motion: e.target.checked })); $('cblur').addEventListener('change', e => saveConfig({ blur: e.target.checked })); $('crumble').addEventListener('change', e => saveConfig({ rumble: e.target.checked }));
+$('chour').addEventListener('change', e => saveConfig({ hour: e.target.value })); $('cweather').addEventListener('change', e => saveConfig({ weather: e.target.value })); $('cmusic').addEventListener('input', e => saveConfig({ music: +e.target.value })); $('cgear').addEventListener('change', e => saveConfig({ manual: e.target.value === 'm' })); $('cguide').addEventListener('change', e => saveConfig({ guide: e.target.checked })); $('cghost').addEventListener('change', e => saveConfig({ ghost: e.target.checked })); $('cmotion').addEventListener('change', e => saveConfig({ motion: e.target.checked })); $('cblur').addEventListener('change', e => saveConfig({ blur: e.target.checked })); $('crumble').addEventListener('change', e => saveConfig({ rumble: e.target.checked }));
 $('cstats').addEventListener('change', e => { saveConfig({ stats: e.target.checked }); numeros.allow(e.target.checked); $('avisa').hidden = true; }); $('avisa').hidden = !numeros.firstTime;
 for (const b of $('cquality').children) b.addEventListener('click', () => saveConfig(b.value ? { quality: +b.value, auto: false } : { quality: 1, auto: true }));
 // Qualidade automática: três segundos seguidos abaixo de 45 quadros por segundo baixam um nível. Só desce; escolher Automática de novo recomeça da alta
@@ -1016,9 +1056,9 @@ applyConfig();
 // ---------- Laço principal ----------
 const gauge = createGauge($('tach')), chase = createChase(); let camH = world.h, acc = 0, last = 0, ear = null, earIn = 0;
 const cine = createCine($, camera, effects, () => audio);
-function snap() { if (camera.fov < 60) camera.fov = 60; camH = world.h; earIn = 0; chase.snap(world.vx); }
+function snap() { nitro.reset(); if (camera.fov < 60) camera.fov = 60; camH = world.h; earIn = 0; chase.snap(world.vx); }
 function tick() {
-  live.forEach(mark); readInput();
+  live.forEach(mark); readInput(); input.pull = manual() ? pull(car.gear, world.vx, car.top) : 1;
   const x0 = world.x, z0 = world.z;
   if (mode === 'race') race.drag ? stepDrag(race, input) : stepRace(race, input); else if (parade) { step(world, input); settle(world); } else { step(world, input); stepTraffic(traffic, world, Math.random, demand(traffic, forecast.late), [...(foe ? [foe] : []), ...(hunt ? squad(hunt) : [])]); streetRival(); police(); for (const r of RADARS) if (Math.abs(world.y - r.y) < 3 && crossed(r, x0, z0, world.x, world.z)) radarShot(r); }
   world.events.splice(0).forEach(onEvent);
@@ -1027,8 +1067,10 @@ function tick() {
 // Marcha e giro de um carro (0..1 do giro máximo). Trocar de marcha corta a aceleração por um instante
 function gearbox(a, sp, dt, free = null) {
   if (race?.drag) { const c = race.cars.find(c => c.w === a.w); a.gear = c.gear; a.revs = Math.min(1, c.rev); a.cut = c.cut; return; } // na arrancada quem manda na marcha é o piloto
-  const TOP = GEARS.map(g => g * a.top);
-  if (a.gear < 6 && sp > TOP[a.gear - 1] * 0.97) { a.gear++; a.cut = 0.13; if (a === car) audio?.shift(); }
+  const TOP = GEARS.map(g => g * a.top), burn = a.input.throttle > 0.5 ? a.w.burn ?? 0 : 0;
+  if (burn > 0.05) { free = sp / TOP[a.gear - 1] * (1 - burn) + burn * (0.93 + 0.06 * Math.sin(a.w.beat ?? 0)); if (a.revs > 0.95 && a.cut <= 0) a.cut = 0.07; if (a.cut > 0) free -= 0.12; } // cavalinho de pau: a roda patina e o motor grita, batendo no corte
+  if (a === car && manual()) { if (sp < 2) a.gear = 1; } // parou: volta para a primeira
+  else if (a.gear < 6 && sp > TOP[a.gear - 1] * 0.97) { a.gear++; a.cut = 0.13; if (a === car) audio?.shift(); }
   else if (a.gear > 1 && sp < TOP[a.gear - 2] * 0.8) { a.gear--; a.cut = 0.06; }
   a.cut -= dt; a.revs += (clamp(free ?? sp / TOP[a.gear - 1], 0, 1) - a.revs) * Math.min(1, dt * 14);
 }
@@ -1042,8 +1084,8 @@ function idleSound(dt) {
 }
 // O que se ouve de cada carro: volume pela distância, lado pela posição e o tom que muda quando ele passa
 function hear(a) {
-  const load = a.cut > 0 ? 0 : a.input.throttle * (1 - a.input.brake), speed = Math.abs(a.w.vx);
-  if (a === car) return { revs: a.revs, load: world.boosting ? 1 : load, speed, gain: 0.6 };
+  const load = a.cut > 0 || a.w.daze % 0.3 > 0.17 ? 0 : a.input.throttle * (1 - a.input.brake), speed = Math.abs(a.w.vx);
+  if (a === car) return { revs: a.revs, load: world.boosting ? 1 : load, speed, gain: 0.6 + 0.5 * a.input.throttle * (a.w.burn ?? 0) + 0.22 * nitro.state.power };
   const { dx, dz, d, gain, pan } = from(a), along = w => (w.vx * Math.sin(w.h) * dx + w.vx * Math.cos(w.h) * dz) / d;
   return { revs: a.revs * (1 - clamp(along(a.w) - along(world), -60, 60) / 340), load, speed, gain, pan };
 }
@@ -1053,12 +1095,14 @@ function passing() {
   let best = null; for (const a of live) if (a !== car) { const f = from(a); if (f.d < 45 && !(best?.d < f.d)) best = Object.assign(f, { w: a.w }); }
   return best && { gain: best.gain, pan: best.pan, rush: Math.hypot(best.w.vx * Math.sin(best.w.h) - world.vx * Math.sin(world.h), best.w.vx * Math.cos(best.w.h) - world.vx * Math.cos(world.h)) };
 }
-const DUSTY = { 'Zona Industrial': 1, Serra: 0.85, Orla: 0.8, Porto: 0.75, Chinatown: 0.6 }; // terra, areia e obra soltam mais poeira
+const DUSTY = { 'Zona Industrial': 1, Serra: 0.85, Orla: 0.8, Porto: 0.75, Chinatown: 0.6, Autódromo: 0.5 }; // terra, areia e obra soltam mais poeira
 function frame(ms) {
   requestAnimationFrame(frame);
   const real = Math.min(0.1, (ms - last) / 1000 || 0); last = ms;
   padFrame(real); const slow = flagged && cine.on && !parade ? 0.3 : 1, dt = real * slow; // câmera lenta na chegada
   audio?.horn(mode !== 'garage' && (keys.has('KeyH') || pad.down('L3')), clamp(Math.sqrt(1250 / TUNES[car.id].mass), 0.85, 1.2)); // carro leve buzina mais fino
+  if (mode === 'city' && !fading) town.sign?.light(lettersOf(beaten(done), !!done.final), paused ? 0 : dt); // o letreiro do morro
+  if (!paused) phone.tick(dt, !fading && mode === 'city' && !hunt && !duel && !parade && !cine.on);
   if (mode === 'garage') {
     keepPace(dt); bloom.strength = 0.22; garage.update(dt, ms); camera.updateProjectionMatrix();
     idleSound(dt); const song = TRACKS[audio?.track ?? 0].name; if ($('tname').textContent !== song) $('tname').textContent = song;
@@ -1080,19 +1124,21 @@ function frame(ms) {
   effects.update(dt, live, race ? live : foe ? [car, foe.a] : [car], forecast.wet * (1 - inside), inside > 0.5 ? 0 : (DUSTY[ear?.where] ?? 0.45) * (1 - forecast.wet));
   mine.wear.dust(sp * dt / 11000 - (forecast.rain > 0.3 && inside < 0.5 ? dt * 0.012 : 0)); // 8 km deixam o carro empoeirado, e a chuva lava
   buzz -= dt; const [front, rear] = skid(world, input); if (Math.max(front, rear, +world.boosting) > 0.1) rumble(0.08, rear * 0.4, Math.max(front * 0.45, rear * 0.6, world.boosting ? 0.2 : 0)); // freio no limite treme fino; traseira solta treme grosso
-  flames.forEach(m => { m.visible = world.boosting; m.scale.z = 0.7 + Math.random() * 0.7; });
+  { const now = nitro.update(dt, world.boosting, world.r), { power, kick, time } = nitro.state; if (now === 'start') effects.purge = 0.22; if (now === 'stop' && power > 0.5) audio?.backfire();
+    nitroGlow.visible = nitro.dots.visible; nitroGlow.material.opacity = Math.min(1, power * (0.42 + 0.16 * Math.sin(time * 71) + 0.1 * Math.sin(time * 173)) + kick * 0.8); nitroGlow.material.color.lerpColors(COLD, HOT, Math.min(1, kick * 1.3));
+    if (nitro.dots.visible) effects.vapor(dt, car, nitro.pipes, power, kick); blur.push = power; }
 
   const at = race && config.ghost && world.lapOn && race.player.time === null ? ghostAt(best, world.lapT - DT + acc) : null; ghost.visible = !!at; ghostSpot = at;
-  if (at) { ghost.position.set(at[0], world.track.y ? HIGH(at[0]) : 0, at[1]); ghost.rotation.y = at[2]; ghostMat.opacity = 0.42 * clamp((Math.hypot(at[0] - x, at[1] - z) - 2.5) / 6, 0, 1); }
+  if (at) { const [gx, gz] = slant(at[0], at[1]); ghost.position.set(at[0], (world.track.y ? HIGH(at[0]) : 0) + ground(at[0], at[1]), at[1]); ghost.rotation.set(-Math.atan(gx * Math.sin(at[2]) + gz * Math.cos(at[2])), at[2], 0, 'YXZ'); ghostMat.opacity = 0.42 * clamp((Math.hypot(at[0] - x, at[1] - z) - 2.5) / 6, 0, 1); }
 
   const push = +world.boosting; // o nitro soa; a câmera sente em camera.js
   // Câmera acompanha a direção do movimento, para dar leitura do traçado
-  const want = h + (v > 4 ? Math.atan2(world.vy, v) * 0.3 : 0);
-  camH += Math.atan2(Math.sin(want - camH), Math.cos(want - camH)) * (1 - Math.exp(-dt * 10));
+  const want = h + (v > 4 ? Math.atan2(world.vy, v) * (0.3 + 0.35 * world.slide) : 0); // de lado, a câmera olha mais para onde o carro vai do que para onde aponta
+  camH += Math.atan2(Math.sin(want - camH), Math.cos(want - camH)) * (1 - Math.exp(-dt * (10 - 7.2 * world.burn))); // no cavalinho a câmera fica para trás e o carro roda na frente dela
   const feel = chase.update(dt, v, world.r, world.boosting, config.motion);
-  const back = keys.has('KeyC') || pad.down('LB'), look = back ? camH + Math.PI : camH, over = carBox ? back ? carBox.max.z : -carBox.min.z : 0; // C: a câmera passa para a frente do carro e olha para trás
-  const dist = 5.6 + sp * 0.012 + feel.back * (back ? -1 : 1) + (carBox ? Math.max(0, over - 2.2) + Math.max(0, carBox.max.y - 1.4) * 1.5 : 0), high = carBox ? Math.max(0, carBox.max.y - 1.4) * 0.9 : 0;
-  const rise = Math.tan(car.tip) * (back ? -1 : 1); // a câmera sobe a rampa atrás do carro
+  const back = keys.has('KeyC') || (manual() ? pad.ry > 0.6 : pad.down('LB')), look = back ? camH + Math.PI : camH, over = carBox ? back ? carBox.max.z : -carBox.min.z : 0; // C: a câmera passa para a frente do carro e olha para trás
+  const dist = 5.6 + world.burn * 1.3 + sp * 0.012 + feel.back * (back ? -1 : 1) + (carBox ? Math.max(0, over - 2.2) + Math.max(0, carBox.max.y - 1.4) * 1.5 : 0), high = carBox ? Math.max(0, carBox.max.y - 1.4) * 0.9 : 0;
+  const [hx, hz] = slant(x, z), rise = Math.tan(car.deck) * (back ? -1 : 1) + hx * Math.sin(look) + hz * Math.cos(look); // a câmera sobe a rampa atrás do carro
   camera.position.set(x - Math.sin(look) * dist + feel.x, y - rise * dist * 0.75 + 2.15 + high + feel.up + feel.y, z - Math.cos(look) * dist + feel.z);
   camera.lookAt(x + Math.sin(look) * 8, y + rise * 8 + 0.75 + feel.aim, z + Math.cos(look) * 8); camera.rotateZ(back ? -feel.roll : feel.roll);
   if (cine.on) { cine.step(real); if (flagged || parade) fireworks(real); }
@@ -1107,16 +1153,16 @@ function frame(ms) {
   hud(900 + 6900 * car.revs, car.gear); if (parade) ; else if (!race) { cityHud(dt); paintStrip(); } else if (!parked || !cine.on) raceHud(dt); if (finale > 0 && (finale -= dt) <= 0) ending();
   if ((earIn -= dt) < 0) { earIn = 0.25; ear = { where: district(x, z, world.y), x, z }; } ear.h = camH; grade(ear.where, dt);
   for (const near of forecast.step(dt, race && event.rain ? 'temporal' : parade ? 'limpo' : config.weather, ear.where, parade ? 'manha' : config.hour)) audio?.thunder(near);
-  Object.assign(ear, { rain: forecast.rain, late: forecast.late, dawn: forecast.dawn, wet: forecast.wet * (1 - inside), roof: shelter(x, z, y, weather.roofs) });
+  Object.assign(ear, { rain: forecast.rain, late: forecast.late, dawn: forecast.dawn, wet: forecast.wet * (1 - inside), roof: shelter(x, z, world.y, weather.roofs) });
   audio?.update({ place: ear, near: passing(), cars: (race ? live : foe ? [car, foe.a] : [car]).map(a => parked && cine.on ? { ...hear(a), gain: a === cine.shot.who ? 0.5 : 0.05, pan: 0 } : hear(a)), speed: sp, boost: push,
-    slip: sp > 6 ? clamp((Math.max(Math.abs(world.slipF), Math.abs(world.slipR)) - 0.11) * 8, 0, 1) : 0 });
-  const roof = shelter(x, z, y, weather.roofs); inside += ((roof === 'túnel') - inside) * (1 - Math.exp(-dt * 3)); // o temporal corre igual na cidade e nas corridas
+    slip: Math.max(sp > 6 ? clamp((Math.max(Math.abs(world.slipF), Math.abs(world.slipR)) - 0.11) * 8, 0, 1) : 0, (0.62 + 0.14 * Math.sin(world.beat)) * world.burn * (Math.abs(world.r) > 0.5)) });
+  const roof = shelter(x, z, world.y, weather.roofs); inside += ((roof === 'túnel') - inside) * (1 - Math.exp(-dt * 3)); // o temporal corre igual na cidade e nas corridas
   weather.update(dt, forecast, [x, z, h, y], car.tip, inside, config.quality); const dusty = DUSTY[ear?.where] ?? 0.45; airborne.step(dt, forecast, camera, { dusty, speed: sp, sky: air.hemi, detail: config.quality, under: inside }); skylight.step(dt);
   if (Math.abs(weather.shine - shone) > 0.02) { shone = weather.shine; for (const a of live) for (const p of a.pair) wear(p.root, street.env, SHINE * shone); }
   town.people?.step(real, camera, forecast, config.quality); town.shadow(x, z, look, y); if (config.quality > 0.5) street.step(x, z, y);
   composer.render(dt);
 }
-if (demo) window.jogo = { get skylight() { return skylight; }, get airborne() { return airborne; }, renderer, cine, ending, crowns, tally, get yards() { return town.yards; }, get people() { return town.people; }, camera, scene, forecast, get weather() { return weather; }, composer, corners, shafts, blur, grade, street, wear, actors, effects, shop, radars, RADARS, radarShot, world, spots, done, comeOut, flashLights, pursue, escapes, get hunt() { return hunt; }, get force() { return force; }, get foe() { return foe; }, get duel() { return duel; }, get crew() { return crew; }, toRace: e => fade(() => toRace(e)), accept, config, get paused() { return paused; }, get goal() { return goal; }, get best() { return best; }, get ghost() { return { on: ghost.visible, at: ghostSpot, opacity: ghostMat.opacity }; }, get race() { return race; }, get traffic() { return traffic; }, get mode() { return mode; } };
+if (demo) window.jogo = { nitro, get skylight() { return skylight; }, get airborne() { return airborne; }, renderer, cine, ending, crowns, tally, get yards() { return town.yards; }, get people() { return town.people; }, get sign() { return town.sign; }, story, phone, camera, scene, forecast, get weather() { return weather; }, composer, corners, shafts, blur, grade, street, wear, actors, effects, shop, radars, RADARS, radarShot, world, spots, done, comeOut, flashLights, pursue, escapes, get hunt() { return hunt; }, get force() { return force; }, get foe() { return foe; }, get duel() { return duel; }, get crew() { return crew; }, toRace: e => fade(() => toRace(e)), accept, config, get paused() { return paused; }, get goal() { return goal; }, get best() { return best; }, get ghost() { return { on: ghost.visible, at: ghostSpot, opacity: ghostMat.opacity }; }, get race() { return race; }, get traffic() { return traffic; }, get mode() { return mode; } };
 if (demo) window.skip = s => { const every = Math.round(1 / 60 / DT); for (let i = 1; i <= s / DT; i++) { tick(); if (i % every === 0) { live.forEach(a => pose(a, 1, 1 / 60)); effects.update(1 / 60, live, race ? live : [car]); } } snap(); return !race ? { x: world.x, z: world.z } : { clock: race.clock, order: ranking(race).map(c => `${c.name} ${(c.dist / race.N).toFixed(2)} ${c.time?.toFixed(1) ?? ''}`) }; };
 const garage = createGarage({ renderer, camera, additive, buffer: composer.renderTarget1, onShown: () => begin(), onSelect, onSetup, shop, onBuy: what => { audio?.pay(); saveGame(''); numeros.note('compra', what, 0, car.id); numeros.step('comprou'); }, onFit: () => audio?.fit(), onCity: async c => { await leaveGarage(c); await toCity(); }, onRace: async c => { await leaveGarage(c); await toRace(QUICK); }, onTest: async c => { await leaveGarage(c); await toRace(TEST); } }); view.scene = garage.scene;
 requestAnimationFrame(frame); document.body.classList.remove('boot'); numeros.loaded(() => ({ stars: stars(done), car: car.id, quality: config.quality, pad: padOn || undefined }));

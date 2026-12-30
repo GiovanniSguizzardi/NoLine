@@ -44,7 +44,7 @@ export const ENGINES = {
     rec: [[5345, 20], [4071, 20], [3207, 8], [2496, 40], [1997, 40], [1604, 28], [1323, 35], [1114, 37], [962, 43], [847, 47], [756, 47]] },
 };
 // Mesmo tipo de motor, mesma gravação, com o giro de cada um. Os três últimos são só do trânsito
-for (const [id, tape, red] of [['cheetah', 'goblin', 8000], ['asti', 'toyama', 6800], ['thunder', 'r34', 7800], ['sport', 'porsche', 7600], ['sedan', 'e34', 7000], ['punto', 'azura', 6800]]) ENGINES[id] = { ...ENGINES[tape], tape, red };
+for (const [id, tape, red] of [['cheetah', 'goblin', 8000], ['asti', 'toyama', 6800], ['suzume', 'azura', 7300], ['kaze7', 'z280', 7000], ['ferrao', 'vette', 7100], ['thunder', 'r34', 7800], ['sport', 'porsche', 7600], ['sedan', 'e34', 7000], ['punto', 'azura', 6800]]) ENGINES[id] = { ...ENGINES[tape], tape, red };
 
 export class Engine {
   constructor(sr, spec, pcm) { // pcm = amostras da gravação

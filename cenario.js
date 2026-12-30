@@ -16,18 +16,22 @@ import { createPeople } from './pessoas.js';
 import { createIndustry } from './industria.js';
 import { createHistoric } from './historico.js';
 import { createChinatown } from './chinatown.js';
+import { GREEN, CREAM, AMBER, BRICK, LETTER, plate as boxePlate, disc as boxeDisc } from './boxe9.js';
+import { createSign, keen, raise, PEAK } from './letreiro.js';
 import { RADARS } from './radares.js';
 import { ESCAPES } from './policia.js';
 import { STRIPS } from './cidade.js';
 import { LANES } from './arrancada.js';
 import { createHighways, skyways, covered, roofed } from './viadutos.js';
+import { createAutodromo, within } from './autodromo.js';
+import { ground as rise, slant, drape } from './morro.js';
 import { HIGH, STREETS, SEGMENTS, ALLEYS, LANE, CIRCUITS, RAMPS, EVENTS, typeOf, HOME, trackBy, nearest, edge, curbs, PLAZA } from './cidade.js';
 
 let seed = 7;
 const rnd = (a = 0, b = 1) => { seed = (seed * 16807) % 2147483647; return a + (b - a) * seed / 2147483647; };
 const pick = a => a[Math.floor(rnd(0, a.length))];
 const CX = 280, CZ = 90, W = TRACK.wall, SERRA = 662, ORLA = -482; // ao norte de um é Serra, ao sul do outro é Orla
-export const district = (x, z, y = 0) => nearest(x, z, false, y).s?.[5] ? 'Via Expressa' : z > SERRA ? 'Serra' : z < ORLA ? 'Orla' : x > 785 ? 'Zona Industrial' : x < -212 && z > 205 ? 'Centro Histórico' : x < -212 && x > -735 && z > -318 ? 'Chinatown' : z < -150 ? 'Porto' : x > 250 && z > 145 ? 'Centro' : 'Bairro do Neon';
+export const district = (x, z, y = 0) => nearest(x, z, false, y).s?.[5] ? 'Via Expressa' : z > SERRA ? 'Serra' : z < ORLA ? 'Orla' : x > 1720 && x < 2720 ? 'Autódromo' : x > 785 ? 'Zona Industrial' : x < -212 && z > 205 ? 'Centro Histórico' : x < -212 && x > -735 && z > -318 ? 'Chinatown' : z < -150 ? 'Porto' : x > 250 && z > 145 ? 'Centro' : 'Bairro do Neon';
 
 function canvasTex(w, h, draw) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
@@ -66,7 +70,7 @@ const roadMat = (map, v = 36, k = 0.8) => grain(damp(new THREE.MeshLambertMateri
 // Devolve logo o que os outros guardam (pontos, luzes, ar); o resto chega com "ready". rush() = alguém está esperando: sem pausas
 export function createScenery(scene, first) { // first = o que vem antes: o primeiro carro na garagem
   let since = performance.now(), hurry = false; let steps = 0; const breathe = () => (out.onstep?.(++steps), hurry) || performance.now() - since < 10 ? null : new Promise(r => { const go = () => { since = performance.now(); r(); }; document.hidden ? setTimeout(go) : requestAnimationFrame(() => setTimeout(go)); });
-  const out = { spots: [{ home: true, at: HOME, name: diz('Garagem'), color: '#ffc53d' }, ...EVENTS.map(e => ({ event: e, at: e.at, name: typeOf(e).name, color: typeOf(e).color })), ...ESCAPES], gates: {}, lamps: [], air: {}, rush: () => { hurry = true; } };
+  const out = { spots: [{ home: true, at: HOME, name: 'Boxe 9', color: '#ffc53d' }, ...EVENTS.map(e => ({ event: e, at: e.at, name: typeOf(e).name, color: typeOf(e).color })), ...ESCAPES], gates: {}, lamps: [], air: {}, rush: () => { hurry = true; } };
   out.ready = first.then(() => build(scene, out, breathe)).then(more => Object.assign(out, more)); return out;
 }
 async function build(scene, { spots, gates, lamps, air }, breathe) {
@@ -159,7 +163,7 @@ async function build(scene, { spots, gates, lamps, air }, breathe) {
       if (Math.max(edge(...a).raw, edge(...b).raw) > W + 0.01) { const [x, z] = dir(i), q = [a, b, b, a].map((p, k) => k < 2 ? p : [p[0] - x * 3, p[1] - z * 3]); lay(q[0], q[1], q[2], q[0], q[2], q[3]); const [u, v] = dir(i + 1); lay(b, [b[0] - x * 3, b[1] - z * 3], [b[0] - u * 3, b[1] - v * 3]); } // a cunha fecha o vão que as faixas deixam ao abrir em leque
       if (Math.min(a[0], b[0]) > -165.4 && Math.max(a[0], b[0]) < -145 && Math.abs(a[1] - HOME[1]) < 9) continue; // dentro da garagem não há meio-fio
       if (edge((a[0] + b[0]) / 2, (a[1] + b[1]) / 2).d < W - 0.1) continue; // pé de rampa: a rua segue para o viaduto
-      if (district((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) === 'Via Expressa') { // mureta de concreto com refletores
+      if (['Via Expressa', 'Autódromo'].includes(district((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))) { // mureta de concreto com refletores
         const [x, z] = dir(i), w = (p, o, y) => [p[0] + x * o, y, p[1] + z * o], u = dir(i + n - 1), v = dir(i + 1), A1 = [(x + u[0]) / 2, (z + u[1]) / 2], B1 = [(x + v[0]) / 2, (z + v[1]) / 2], A2 = [a[0] + A1[0] * 0.4, 0.85, a[1] + A1[1] * 0.4], B2 = [b[0] + B1[0] * 0.4, 0.85, b[1] + B1[1] * 0.4];
         const face4 = (p, q, r, s) => jersey.push(...p, ...q, ...r, ...r, ...q, ...s); face4(w(a, 0, 0), w(b, 0, 0), w(a, 0, 0.85), w(b, 0, 0.85)); face4(w(a, 0, 0.85), w(b, 0, 0.85), A2, B2); face4(A2, B2, [A2[0], 0, A2[2]], [B2[0], 0, B2[2]]);
         for (run += l; run > 9; run -= 9) { const f = (run - 9) / l; cats.push(new THREE.BoxGeometry(0.1, 0.1, 0.1).translate(b[0] + (a[0] - b[0]) * f + x * 0.2, 0.92, b[1] + (a[1] - b[1]) * f + z * 0.2)); }
@@ -245,25 +249,29 @@ async function build(scene, { spots, gates, lamps, air }, breathe) {
   // ---------- Serra: morros que sobem a partir da pista, com pinheiros ----------
   const bends = trackBy('serra').pts.filter((_, i) => i % 2 === 0);
   await breathe();
-  const pass = [...belt.pts.filter((p, i) => i % 2 && p[1] > 560).map(p => [...p, belt.b - W]), ...chains.flatMap(c => c.b ? [] : c.pts.filter(p => p[1] > 1300).map(p => [...p, 0])), ...chains.flatMap(c => c.b === LANE ? c.pts.filter(p => p[1] > SERRA).map(p => [...p, LANE - W]) : [])]; // corte da Via Expressa, do acesso e dos atalhos
+  const pass = [...belt.pts.filter((p, i) => i % 2 && p[1] > 560).map(p => [...p, belt.b - W]), ...chains.flatMap(c => c.b ? [] : c.pts.filter(p => p[1] > 1300).map(p => [...p, 0])), ...chains.flatMap(c => c.b === LANE ? c.pts.filter(p => p[1] > SERRA).map(p => [...p, LANE - W]) : []),
+    ...trackBy('autodromo').pts.filter((_, i) => i % 6 === 0).map(p => [...p, 48]), ...[1720, 1745, 1770].map(x => [x, 200, 12])]; // corte da Via Expressa, do acesso, dos atalhos e do autódromo
   // Terras novas: fora do anel da cidade o morro também vale ao sul da Serra, até a praia, e abre um vale embaixo de cada rodovia suspensa
   const cells = new Map(), cell = (a, b) => (a + 512) * 1024 + b + 512; for (const c of skyways) c.pts.forEach((p, i) => { if (i % 2) return; const k = cell(Math.floor(p[0] / 80), Math.floor(p[1] / 80)); cells.has(k) ? cells.get(k).push(p) : cells.set(k, [p]); });
   const closer = (p, x, z, off, d) => { const a = p[0] - x, b = p[1] - z, r = d + off; return a >= r || -a >= r || b >= r || -b >= r ? d : Math.min(d, Math.sqrt(a * a + b * b) - off); }; let hint = 0; // a menor distância até agora descarta quase todos os pontos sem fazer a conta
   const vale = (x, z) => { let d = 160; const a = Math.floor(x / 80), b = Math.floor(z / 80); for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const list = cells.get(cell(a + i, b + j)); if (list) for (const p of list) d = closer(p, x, z, 0, d); } return d; }, wild = x => Math.max(-x - 1000, x - 1720);
-  const low = p => p[1] > SERRA ? 0 : 34, away = (x, z) => { let d = closer(bends[hint], x, z, low(bends[hint]), 1e9); bends.forEach((p, i) => { const q = closer(p, x, z, low(p), d); if (q < d) { d = q; hint = i; } }); for (const p of pass) if (Math.abs(p[0] - x) < 260) d = closer(p, x, z, p[2], d); return Math.min(d - 13, vale(x, z) - 26, Math.max(z - 672, Math.min(z + 440, wild(x)))); };
-  const hill = (x, z) => { const t = away(x, z); if (t <= 0) return t * 0.55; const top = 24 + 13 * Math.sin(x * 0.013 + 1) * Math.cos(z * 0.011) + 6 * Math.sin(x * 0.05 + z * 0.043) + 24 * Math.min(1, Math.max(0, wild(x) / 400)); return top * (1 - Math.exp(-0.55 * t / top)); };
-  const land = [], field = (GRID, X0, Z0, NX, NZ, skip) => { const ys = []; for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) ys.push(hill(X0 + i * GRID, Z0 + j * GRID));
+  const low = p => p[1] > SERRA ? 0 : 34, away = (x, z) => { if (within(x, z)) return -40; let d = closer(bends[hint], x, z, low(bends[hint]), 1e9); bends.forEach((p, i) => { const q = closer(p, x, z, low(p), d); if (q < d) { d = q; hint = i; } }); for (const p of pass) if (Math.abs(p[0] - x) < 260) d = closer(p, x, z, p[2], d); return Math.min(d - 13, vale(x, z) - 26, Math.max(z - 672, Math.min(z + 440, wild(x)))); };
+  const hill = (x, z) => { const t = away(x, z); if (t <= 0) return t * 0.55; const top = 24 + 13 * Math.sin(x * 0.013 + 1) * Math.cos(z * 0.011) + 6 * Math.sin(x * 0.05 + z * 0.043) + 24 * Math.min(1, Math.max(0, wild(x) / 400)); return top * (1 - Math.exp(-0.55 * t / top)) + raise(x, z, t); };
+  const FLOOR = -0.12, land = [], field = (GRID, X0, Z0, NX, NZ, skip) => { const ys = []; for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) ys.push(hill(X0 + i * GRID, Z0 + j * GRID));
   const tall = (i, j) => ys[Math.min(NZ, Math.max(0, j)) * (NX + 1) + Math.min(NX, Math.max(0, i))], corner = (i, j) => [X0 + i * GRID, tall(i, j), Z0 + j * GRID, (tall(i - 1, j) - tall(i + 1, j)) / (2 * GRID), (tall(i, j - 1) - tall(i, j + 1)) / (2 * GRID)]; // e a inclinação, para a luz correr macia
   for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) if (!skip?.(X0 + i * GRID, Z0 + j * GRID)) for (const tri of [[corner(i, j), corner(i, j + 1), corner(i + 1, j)], [corner(i + 1, j), corner(i, j + 1), corner(i + 1, j + 1)]]) {
-    const cutTri = []; // só a parte acima do chão
-    tri.forEach((a, k) => { const b = tri[(k + 1) % 3]; if (a[1] >= 0) cutTri.push(a); if (a[1] >= 0 !== b[1] >= 0) { const f = a[1] / (a[1] - b[1]); cutTri.push(a.map((v, q) => v + (b[q] - v) * f)); } });
-    for (let k = 2; k < cutTri.length; k++) land.push(cutTri[0], cutTri[k - 1], cutTri[k]);
+    const cut = (y0, side) => { const out = []; tri.forEach((a, k) => { const b = tri[(k + 1) % 3], A = a[1] >= y0 === side, B = b[1] >= y0 === side; if (A) out.push(a); if (A !== B) { const f = (a[1] - y0) / (a[1] - b[1]); out.push(a.map((v, q) => v + (b[q] - v) * f)); } }); return out; }, put = p => { for (let k = 2; k < p.length; k++) land.push(p[0], p[k - 1], p[k]); };
+    if (tri.some(p => rise(p[0], p[2]) > 0.03)) { put(cut(FLOOR, true)); put(cut(FLOOR, false).map(([x, , z]) => [x, FLOOR, z, 0, 0])); } // na Serra o chão continua embaixo da pista: é ele que tapa o que está atrás de uma lombada
+    else put(cut(0, true)); // no resto, só a parte acima do chão
   } };
   field(9, -1028, 660, 306, 130); await breathe(); field(15, -2740, -445, 117, 140, (x, z) => x > -1028 && z > 660); await breathe(); field(15, 1711, -445, 117, 130, (x, z) => x < 1711 && z > 660);
   const WOODS = ['abeto', 'pinho', 'betula', 'abeto', 'pinheiroalto', 'bordo', 'abeto2', 'pinho', 'betula2', 'carvalho2', 'abeto', 'betulaouro'], BRUSH = ['moita', 'azevinho', 'moitapinho', 'moita', 'mudinha'];
   const { piece, street, load } = createPieces((...a) => copies(...a));
   const shedding = []; // árvores que soltam folha (voando.js): [x, y, z, altura, cor]
   const plants = {}, grow = (kind, x, y, z, a, b) => { if (!roofed(x, z, 99) && !covered(x, z, 4)) (plants[kind] ??= []).push([x, y, z, rnd2(0, 6.283), rnd2(a, b)]); }, plant = (kind, x, y, z, a, b, sure) => { if (sure || !roofed(x, z, 99) && !covered(x, z, 4)) (plants[kind] ??= []).push([x, y, z, rnd(0, 6.283), rnd(a, b)]); }; // [x, y, z, giro, tamanho] por espécie
+  // O pico do letreiro: mata em toda a encosta; na frente das letras, só onde a copa não tapa a vista de quem está na avenida 640
+  const sign = createSign({ add, hill, canvasTex });
+  const crest = hill(PEAK[0], 838); for (let i = 0; i < 1500; i++) { const x = PEAK[0] + rnd2(-300, 300), z = PEAK[1] + rnd2(-200, 150), y = hill(x, z), front = Math.abs(x - PEAK[0]) < 165 && z < 852, room = (crest + 2) * (z - 640) / 198 - y; if (y < 3 || front && room < 4) continue; if (front && room < 17) grow(pick2(BRUSH), x, y - 0.25, z, 0.3, 0.6); else grow(pick2(WOODS), x, y - 0.3, z, 0.7, 1.15); }
   await breathe();
   createHighways({ add, basic, additive, canvasTex, asphalt: plain, marks: marked, land, plant, pick, rnd });
   await breathe();
@@ -275,7 +283,7 @@ async function build(scene, { spots, gates, lamps, air }, breathe) {
   for (const [k, v, n] of [['position', LP, 3], ['normal', LN, 3], ['uv', LU, 2], ['color', LC, 3]]) landGeo.setAttribute(k, new THREE.Float32BufferAttribute(v, n));
   await breathe();
   const turf = canvasTex(512, 512, (g, w, h) => { g.fillStyle = '#9a9a9a'; g.fillRect(0, 0, w, h); for (let i = 0; i < 90; i++) { const x = Math.random() * w, y = Math.random() * h, r = 30 + 70 * Math.random(), v = Math.random() < 0.5 ? 40 : 235; for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) { const q = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r); q.addColorStop(0, `rgba(${v},${v},${v},.20)`); q.addColorStop(1, `rgba(${v},${v},${v},0)`); g.fillStyle = q; g.fillRect(x + dx - r, y + dy - r, 2 * r, 2 * r); } } for (let i = 0; i < 26000; i++) { const v = Math.random() < 0.5 ? 20 : 245; g.fillStyle = `rgba(${v},${v},${v * 0.9},.26)`; g.fillRect(Math.random() * w, Math.random() * h, 1.5, 3 + 7 * Math.random()); } });
-  add(landGeo, slope(new THREE.MeshLambertMaterial({ map: turf, vertexColors: true, color: new THREE.Color(2.3, 2.3, 2.5) })));
+  add(landGeo, keen(slope(new THREE.MeshLambertMaterial({ map: turf, vertexColors: true, color: new THREE.Color(2.3, 2.3, 2.5) })), 66)); // 66 = mais alto que qualquer outro morro
   await breathe();
   // Mata fechada: por cima do que já havia, mais árvores ao fundo, moitas na beira da pista, pedras e troncos caídos
   const thicket = (pts, side, n, near, far) => { for (let i = 0; i < pts.length * n; i++) {
@@ -297,7 +305,7 @@ async function build(scene, { spots, gates, lamps, air }, breathe) {
   scene.onBeforeRender = (_, __, cam) => { const { x, z } = cam.position; if (Math.hypot(x - px, z - pz) >= 5) { px = x; pz = z; warm++; const k = 0.4 + 0.6 * detail; for (const f of nearby) f(x, z, k); view.reset(); } look(cam); }; // só refaz a conta quando a câmera andou ou girou
   const CAST = 105; // metros: além disso a cópia aparece, mas não entra no mapa de sombra
   const send = (a, n) => { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; };
-  const placed = [], copies = (geo, mat, list, reach = Infinity) => { placed.push([geo, list]); const m = new THREE.InstancedMesh(geo, mat, list.length), o = new THREE.Object3D(); list.forEach(([x, y, z, turn, k = 1], i) => { o.position.set(x, y, z); o.rotation.y = turn; o.scale.setScalar(k); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.frustumCulled = false; scene.add(m);
+  const placed = [], copies = (geo, mat, flat, reach = Infinity) => { const list = flat.map(([x, y, z, ...more]) => [x, y + rise(x, z), z, ...more]); placed.push([geo, list]); const m = new THREE.InstancedMesh(geo, mat, list.length), o = new THREE.Object3D(); list.forEach(([x, y, z, turn, k = 1], i) => { o.position.set(x, y, z); o.rotation.y = turn; o.scale.setScalar(k); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.frustumCulled = false; scene.add(m);
     geo.boundingSphere ?? geo.computeBoundingSphere(); const { center: c, radius } = geo.boundingSphere, R = radius + Math.hypot(c.x, c.z), all = m.instanceMatrix.array.slice(), out = new Uint32Array(list.length), herd = view.flock(new Float32Array(list.flatMap(([x, y, z, , k = 1]) => [x, y + c.y * k, z, R * k]))); let tint = null, close = 0, n = 0;
     nearby.push((x, z, k) => { const max = reach * k; herd.near(x, z, m.castShadow ? Math.min(CAST, max) : 0, max); });
     sights.push(() => {
@@ -358,7 +366,7 @@ async function build(scene, { spots, gates, lamps, air }, breathe) {
   const stalls = createChinatown({ chains, LANE, DEEP, W, add, copies, nearby, face, build, soup, basic, additive, canvasTex, rnd: rnd3, pick: a => a[Math.floor(rnd3(0, a.length))], off, taken });
 
   await breathe();
-  // ---------- Garagem: pátio de concreto, prédio com um box aberto e letreiro. O chão livre vem de cidade.js ----------
+  // ---------- Boxe 9: pátio de concreto, a oficina antiga com um box aberto e a placa pintada (boxe9.js). O chão livre vem de cidade.js ----------
   { const [, Z] = HOME, F = -165, BACK = -149, A = 6.1, H = 8, DOOR = 5.2; taken.push([-157, Z, 21]); // F = fachada; A = meia largura do box
     const floor = []; for (let x = -192; x < BACK; x++) for (let z = Z - 26; z < Z + 26; z++) if (x >= F ? Math.abs(z + 0.5 - Z) < A : [[0, 0], [1, 0], [0, 1], [1, 1]].some(([a, b]) => edge(x + a, z + b).d < W + 0.6)) floor.push(x, 0, z, x, 0, z + 1, x + 1, 0, z, x + 1, 0, z, x, 0, z + 1, x + 1, 0, z + 1);
     const slab = canvasTex(512, 512, (g, w, h) => { g.fillStyle = '#6f7178'; g.fillRect(0, 0, w, h); for (let i = 0; i < 9000; i++) { const v = Math.random() < 0.5 ? 30 : 200; g.fillStyle = `rgba(${v},${v},${v},.10)`; g.fillRect(Math.random() * w, Math.random() * h, 2 + 3 * Math.random(), 2); } for (let i = 0; i < 7; i++) { const x = 60 + Math.random() * 390, y = 60 + Math.random() * 390, q = g.createRadialGradient(x, y, 0, x, y, 55); q.addColorStop(0, 'rgba(15,14,16,.4)'); q.addColorStop(1, 'rgba(15,14,16,0)'); g.fillStyle = q; g.fillRect(x - 55, y - 55, 110, 110); } g.strokeStyle = 'rgba(20,20,24,.75)'; g.lineWidth = 4; g.strokeRect(0, 0, w, h); });
@@ -368,27 +376,42 @@ async function build(scene, { spots, gates, lamps, air }, breathe) {
     const q = { p: [], u: [] }, wall = (z0, z1, y0, y1) => face(q, [F, y0, z0], [F, y0, z1], [F, y1, z1], [F, y1, z0], [(z0 - Z + 15) / 30, y0 / H, (z1 - Z + 15) / 30, y1 / H]), blank = [0.01, 0.9, 0.02, 0.92];
     wall(Z - 15, Z - A, 0, H); wall(Z + A, Z + 15, 0, H); wall(Z - A, Z + A, DOOR, H);
     for (const z of [Z - 15, Z + 15]) face(q, [F, 0, z], [-146, 0, z], [-146, H, z], [F, H, z], blank); face(q, [-146, 0, Z - 15], [-146, 0, Z + 15], [-146, H, Z + 15], [-146, H, Z - 15], blank); face(q, [F, H - 0.3, Z - 15], [F, H - 0.3, Z + 15], [-146, H - 0.3, Z + 15], [-146, H - 0.3, Z - 15], blank);
-    add(build(q), plaster([0, 1].map(glowing => canvasTex(1920, 512, g => { // fachada em metros: portão fechado à esquerda, escritório com vitrine à direita
+    add(build(q), plaster([0, 1].map(glowing => canvasTex(1920, 512, g => { // fachada em metros: portão fechado à esquerda, escritório com vitrine à direita, reboco creme e verde descascando sobre o tijolo
       g.fillStyle = '#000'; g.fillRect(0, 0, 1920, 512); g.setTransform(64, 0, 0, -64, 0, 512); const box = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); }, on = (...a) => { if (!glowing) box(...a); };
-      on('#4a4e5c', 0, 0, 30, 8); for (let y = 0, k = 0; y < 8; y += 0.32, k++) for (let x = k % 2 ? -0.35 : 0; x < 30; x += 0.7) on(`rgba(${k * 37 % 5 < 2 ? '0,0,0' : '255,255,255'},${0.04 + 0.05 * Math.random()})`, x, y, 0.66, 0.28);
-      on('#23252e', 0, 0, 30, 0.7); on('#ff2e93', 0, 5.75, 30, 0.22); if (glowing) box('#8f1a54', 0, 5.75, 30, 0.22); on('#c79a2a', 15 - A - 0.45, 0, 0.45, DOOR + 0.45); on('#c79a2a', 15 + A, 0, 0.45, DOOR + 0.45); on('#c79a2a', 15 - A - 0.45, DOOR, 2 * A + 0.9, 0.45);
-      on('#20222a', 1.3, 0, 6.2, 4.4); on('#8a8f9c', 1.5, 0, 5.8, 4.2); for (let y = 0; y < 4.2; y += 0.3) on('rgba(0,0,0,.3)', 1.5, y, 5.8, 0.09);
+      const PAINT = 2.3, near = (x, y, r, c) => { const l = g.createRadialGradient(x, y, 0, x, y, r); l.addColorStop(0, c); l.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = l; g.fillRect(x - r, y - r, 2 * r, 2 * r); };
+      on('#b3a684', 0, 0, 30, 8); on(GREEN, 0, 0, 30, PAINT); on(AMBER, 0, PAINT, 30, 0.12);
+      for (let y = 0, k = 0; y < 8; y += 0.32, k++) for (let x = k % 2 ? -0.35 : 0; x < 30; x += 0.7) on(`rgba(${k * 37 % 5 < 2 ? '0,0,0' : '255,240,210'},${0.03 + 0.05 * Math.random()})`, x, y, 0.66, 0.28);
+      for (const [cx, cy, n] of [[0.6, 7, 22], [0.4, 3.2, 10], [7.9, 3.4, 16], [21.9, 2.6, 18], [29.2, 4.6, 26], [12.5, 6.9, 14], [18.6, 7.2, 12]]) for (let i = 0; i < n; i++) { const k = Math.round((cy + (Math.random() - 0.5) * 2.2) / 0.32), x = Math.round((cx + (Math.random() - 0.5) * 2.4) / 0.7) * 0.7 + (k % 2 ? -0.35 : 0); on(`rgb(${104 + 30 * Math.random()},${52 + 14 * Math.random()},${38 + 10 * Math.random()})`, x, k * 0.32, 0.66, 0.28); } // onde a tinta caiu, o tijolo
+      for (let i = 0; i < 46; i++) { const l = 0.5 + 2 * Math.random(), x = 30 * Math.random(); if (!glowing) { const q = g.createLinearGradient(0, 7.8, 0, 7.8 - l); q.addColorStop(0, 'rgba(38,30,22,.4)'); q.addColorStop(1, 'rgba(38,30,22,0)'); g.fillStyle = q; g.fillRect(x, 7.8 - l, 0.1 + 0.3 * Math.random(), l); } } // água escorrida do telhado
+      on('#14312a', 0, 0, 30, 0.45); on('#3b2a1e', 15 - A - 0.45, 0, 0.45, DOOR + 0.45); on('#3b2a1e', 15 + A, 0, 0.45, DOOR + 0.45); on('#3b2a1e', 15 - A - 0.45, DOOR, 2 * A + 0.9, 0.45);
+      const word = (t, x, y, size, c) => { if (glowing) return; g.save(); g.translate(x, y); g.scale(1, -1); g.font = `bold ${size}px ${LETTER}`; g.textAlign = 'center'; g.fillStyle = c; g.globalAlpha = 0.85; g.fillText(t, 0, 0); g.restore(); };
+      word('MOTOR · FREIO · CÂMBIO', 4.4, 5.25, 0.5, BRICK); word('ESCRITÓRIO', 25.5, 5.25, 0.5, BRICK);
+      if (glowing) for (const x of [4.4, 25.5]) near(x, 5.9, 2.6, 'rgba(150,104,48,.75)');
+      on('#20222a', 1.3, 0, 6.2, 4.4); on('#7f8a7c', 1.5, 0, 5.8, 4.2); if (!glowing) { g.fillStyle = 'rgba(230,217,184,.75)'; g.beginPath(); g.arc(4.4, 2.2, 1.45, 0, 7); g.fill(); word('9', 4.4, 1.35, 2.4, BRICK); } for (let y = 0; y < 4.2; y += 0.3) on('rgba(0,0,0,.3)', 1.5, y, 5.8, 0.09);
       on('#20222a', 22.3, 0.8, 6.4, 3.4); box(glowing ? '#d9a860' : '#ffd9a0', 22.5, 1, 6, 3); for (const x of [24.45, 26.45]) box('#15161c', x, 1, 0.1, 3); box(glowing ? '#5a3f20' : '#a8794a', 22.5, 1, 6, 0.9); for (const [x, w] of [[23, 0.5], [25.1, 0.8], [27.2, 0.6]]) box('#1a1410', x, 1.9, w, 1.1); })), 1.5));
     // dentro do box: paredes claras, ferramentas, pneus e lâmpadas
     const room = { p: [], u: [] }, side = z => face(room, [F, 0, z], [BACK, 0, z], [BACK, DOOR, z], [F, DOOR, z], [0, 0.5, 1, 1]); side(Z - A); side(Z + A); face(room, [BACK, 0, Z - A], [BACK, 0, Z + A], [BACK, DOOR, Z + A], [BACK, DOOR, Z - A], [0, 0, 1, 0.5]); face(room, [F, DOOR, Z - A], [F, DOOR, Z + A], [BACK, DOOR, Z + A], [BACK, DOOR, Z - A], [0.01, 0.97, 0.02, 0.98]);
     add(build(room), basic(0xffffff, { map: canvasTex(1024, 1024, g => {
-      for (const y0 of [0, 512]) { const l = g.createLinearGradient(0, y0, 0, y0 + 512); l.addColorStop(0, '#8d8a80'); l.addColorStop(0.45, '#6b6a68'); l.addColorStop(1, '#3a3a40'); g.fillStyle = l; g.fillRect(0, y0, 1024, 512); g.fillStyle = '#7a2230'; g.fillRect(0, y0 + 330, 1024, 14);
-        for (let x = 0; x < 1024; x += 48) { g.fillStyle = x / 48 % 2 ? '#b98a1e' : '#17181e'; g.fillRect(x, y0 + 488, 48, 24); }
-        for (let k = 0; k < (y0 ? 3 : 2); k++) { const x = 90 + k * 330; g.fillStyle = '#2b2d36'; g.fillRect(x, y0 + 130, 230, 120); for (let i = 0; i < 9; i++) { g.fillStyle = ['#c9ccd4', '#d0342c', '#c79a2a'][i % 3]; g.fillRect(x + 14 + i * 24, y0 + 144, 8, 40 + i * 29 % 50); } g.fillStyle = '#a3222a'; g.fillRect(x + 20, y0 + 360, 190, 128); g.fillStyle = '#5d1116'; for (let i = 0; i < 4; i++) g.fillRect(x + 28, y0 + 380 + i * 27, 174, 4); } }
+      for (const y0 of [0, 512]) { const l = g.createLinearGradient(0, y0, 0, y0 + 512); l.addColorStop(0, '#a3946f'); l.addColorStop(0.62, '#85785a'); l.addColorStop(0.621, '#23564a'); l.addColorStop(1, '#14312a'); g.fillStyle = l; g.fillRect(0, y0, 1024, 512); g.fillStyle = '#b57d26'; g.fillRect(0, y0 + 316, 1024, 8);
+        g.fillStyle = '#0f211c'; g.fillRect(0, y0 + 492, 1024, 20);
+        for (let k = 0; k < (y0 ? 3 : 2); k++) { const x = 90 + k * 330; g.fillStyle = '#6b4a2c'; g.fillRect(x, y0 + 130, 230, 120); for (let i = 0; i < 9; i++) { g.fillStyle = ['#c9ccd4', '#d0342c', '#c79a2a'][i % 3]; g.fillRect(x + 14 + i * 24, y0 + 144, 8, 40 + i * 29 % 50); } g.fillStyle = '#7c2320'; g.fillRect(x + 20, y0 + 360, 190, 128); g.fillStyle = '#4a1210'; for (let i = 0; i < 4; i++) g.fillRect(x + 28, y0 + 380 + i * 27, 174, 4); } }
     }) }));
-    add(mergeGeometries([-162, -157.5, -153].flatMap(x => [-1, 1].map(s => new THREE.BoxGeometry(0.22, 0.1, 3.6).translate(x, DOOR - 0.08, Z + s * 2.6)))), basic(new THREE.Color(2.6, 2.5, 2.2)));
+    add(mergeGeometries([-162, -157.5, -153].flatMap(x => [-1, 1].map(s => new THREE.BoxGeometry(0.22, 0.1, 3.6).translate(x, DOOR - 0.08, Z + s * 2.6)))), basic(new THREE.Color(2.7, 2.3, 1.6)));
     const tyres = []; for (const [x, o, n] of [[-166.4, 7.4, 4], [-166.5, -7.5, 3], [-151, 5.1, 4], [-151, -5.1, 5], [-166.4, 13.6, 2]]) for (let k = 0; k < n; k++) tyres.push(new THREE.TorusGeometry(0.27, 0.12, 8, 18).rotateX(Math.PI / 2).translate(x, (x < F ? 0.38 : 0.12) + k * 0.23, Z + o)); add(mergeGeometries(tyres), new THREE.MeshLambertMaterial({ color: 0x26272c, emissive: 0x08080a }));
     add(mergeGeometries([[-168, 0, 15, 17], [-179, -12, 18, 20], [-179, 12, 18, 20], [-157, 0, 11, 15]].map(([x, o, w, l]) => new THREE.PlaneGeometry(l, w).rotateX(-Math.PI / 2).translate(x, 0.03, Z + o))), additive(0xffd2a0, 0.3), { order: 3.1 });
-    // letreiro no telhado, de frente para a avenida, e um totem que se lê dos dois sentidos dela
-    const neon = (w, h, txt, sub) => basic(0xffffff, { map: canvasTex(w, h, g => { g.fillStyle = '#0b0b16'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ff3d9a'; g.lineWidth = 9; g.strokeRect(12, 12, w - 24, h - 24); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `italic bold ${h * 0.5}px Bahnschrift, Arial`; g.fillStyle = '#ff3d9a'; g.fillText(txt, w / 2, h * (sub ? 0.4 : 0.53), w - 70); if (sub) { g.fillStyle = '#35d0ff'; g.font = `bold ${h * 0.17}px Bahnschrift, Arial`; g.fillText(sub, w / 2, h * 0.78, w - 70); } }) });
-    add(new THREE.PlaneGeometry(17, 4.25).rotateY(-Math.PI / 2).translate(F - 0.1, H + 2.3, Z), neon(1024, 256, 'GARAGEM 122', 'TROCA DE CARRO, PINTURA E PREPARAÇÃO'));
-    const TX = -190, TZ = Z + 26.5; add(mergeGeometries([0, Math.PI].map(a => new THREE.PlaneGeometry(4.6, 1.5).rotateY(a).translate(TX + 0.4, 6.6, TZ + (a ? -0.13 : 0.13)))), neon(512, 168, 'GARAGEM'));
-    add(mergeGeometries([new THREE.BoxGeometry(4.7, 1.6, 0.24).translate(TX + 0.4, 6.6, TZ), new THREE.BoxGeometry(0.28, 6, 0.2).translate(TX + 0.4, 3, TZ), ...[-6, 0, 6].map(o => new THREE.BoxGeometry(0.2, 0.5, 0.2).translate(F + 0.2, H, Z + o)), new THREE.BoxGeometry(0.2, 4.4, 17.2).translate(F + 0.05, H + 2.3, Z)]), new THREE.MeshLambertMaterial({ color: 0x3a3d48, emissive: 0x0b0c10 })); }
+    // placa no telhado, de frente para a avenida, com o 9 no disco; e um totem que se lê dos dois sentidos dela
+    const board = (w, h, draw) => basic(0xffffff, { map: canvasTex(w, h, draw) }), SX = F - 0.12, SY = H + 2.1, PZ = Z + 1.9, DZ = Z - 7.6, TX = -189.6, TZ = Z + 26.5, turn = g => g.rotateY(-Math.PI / 2);
+    add(turn(new THREE.PlaneGeometry(14.4, 3.6)).translate(SX, SY, PZ), board(1024, 256, (g, w, h) => boxePlate(g, w, h, { lamps: 4 }))); add(turn(new THREE.CircleGeometry(2.7, 48)).translate(SX - 0.16, SY + 0.25, DZ), board(512, 512, (g, w) => boxeDisc(g, w, 1)));
+    add(mergeGeometries([0, Math.PI].map(a => new THREE.CircleGeometry(1.5, 40).rotateY(a).translate(TX, 6.4, TZ + (a ? -0.13 : 0.13)))), board(256, 256, (g, w) => boxeDisc(g, w, 1))); add(mergeGeometries([0, Math.PI].map(a => new THREE.PlaneGeometry(2.6, 0.65).rotateY(a).translate(TX, 4.4, TZ + (a ? -0.13 : 0.13)))), board(512, 128, (g, w, h) => boxePlate(g, w, h, { sub: '', lamps: 1 })));
+    // luminárias de braço curvo: quatro na placa, uma no disco e uma sobre cada inscrição da parede
+    const arms = [], bulbs9 = [], lamp = (y, z, out) => { arms.push(new THREE.TorusGeometry(out / 2, 0.05, 6, 14, Math.PI).translate(F - out / 2, y, z), new THREE.CylinderGeometry(0.09, 0.36, 0.34, 12, 1, true).translate(F - out, y - 0.12, z)); bulbs9.push(new THREE.SphereGeometry(0.13, 8, 6).translate(F - out, y - 0.22, z)); };
+    for (const o of [-5.4, -1.8, 1.8, 5.4]) lamp(SY + 2.05, PZ + o, 1.3); lamp(SY + 3.2, DZ, 1.4); lamp(6.3, Z - 10.6, 0.9); lamp(6.3, Z + 10.5, 0.9);
+    add(mergeGeometries(bulbs9), basic(new THREE.Color(3, 2.1, 1.1)));
+    add(mergeGeometries([...arms, turn(new THREE.CylinderGeometry(2.78, 2.78, 0.2, 48).rotateX(Math.PI / 2)).translate(SX - 0.03, SY + 0.25, DZ), new THREE.CylinderGeometry(1.56, 1.56, 0.22, 40).rotateX(Math.PI / 2).translate(TX, 6.4, TZ), new THREE.BoxGeometry(2.7, 0.75, 0.22).translate(TX, 4.4, TZ), new THREE.BoxGeometry(0.2, 5.4, 0.18).translate(TX, 2.7, TZ), new THREE.BoxGeometry(0.16, 3.8, 14.6).translate(F, SY, PZ), new THREE.BoxGeometry(0.15, 2.1, 0.15).translate(F + 0.1, SY + 2.3, DZ),
+      ...[-5, 0, 5].map(o => new THREE.BoxGeometry(0.2, 0.6, 0.2).translate(F + 0.1, H + 0.1, PZ + o)), new THREE.BoxGeometry(0.4, 0.35, 30.2).translate(F + 0.05, H - 0.1, Z)]), new THREE.MeshLambertMaterial({ color: 0x3a4a42, emissive: 0x0b100e, side: THREE.DoubleSide }));
+    // banco de madeira para o café e um tambor de óleo, encostados na parede do escritório
+    add(mergeGeometries([new THREE.BoxGeometry(0.45, 0.07, 2.6).translate(-165.5, 0.5, Z + 10.5), new THREE.BoxGeometry(0.07, 0.4, 2.6).translate(-165.2, 0.9, Z + 10.5), ...[-1.1, 1.1].map(o => new THREE.BoxGeometry(0.4, 0.48, 0.08).translate(-165.5, 0.25, Z + 10.5 + o))]), new THREE.MeshLambertMaterial({ color: 0x8a5a30, emissive: 0x140c06 }));
+    add(mergeGeometries([new THREE.CylinderGeometry(0.31, 0.31, 0.92, 16).translate(-165.6, 0.47, Z - 14.3), ...[0.3, 0.62].map(y => new THREE.TorusGeometry(0.31, 0.02, 5, 18).rotateX(Math.PI / 2).translate(-165.6, y, Z - 14.3))]), new THREE.MeshLambertMaterial({ color: 0x2b6a58, emissive: 0x06100d })); }
 
   await breathe();
   // ---------- Prédios ----------
@@ -423,7 +446,7 @@ async function build(scene, { spots, gates, lamps, air }, breathe) {
     const o = side * (tight ? LANE + 1.05 + w / 2 : W + 2.6 + w / 2 + rnd(0, 3));
     const x = s[0] + t[0] * k + t[1] * o, z = s[1] + t[1] * k - t[0] * o, h = Math.atan2(t[0], t[1]);
     if (!fits(x, z, h, w, d)) continue;
-    const keep = seed, H = rnd(...hs); if (!kind) { building(x, z, h, w, d, H, side, sg); continue; }
+    const keep = seed, H = Math.min(rnd(...hs), z > 640 && Math.abs(x - PEAK[0]) < 230 ? 9 : 999); /* casas baixas no fim das avenidas, para o letreiro aparecer */ if (!kind) { building(x, z, h, w, d, H, side, sg); continue; }
     if (kind === 'patio') yard(x, z, h, side, rnd2() < 0.4); else shed(x, z, h, kind === 'doca' ? w - 13.5 : w, d, 7.5 + rnd2() * 3, side, kind === 'doca' ? 13.5 : 0); seed = keep; // o sorteio do resto da cidade não anda
   }
   // ---------- Zona Industrial: os galpões e pátios vêm de industria.js; aqui fica só o lugar de cada um ----------
@@ -507,8 +530,8 @@ async function build(scene, { spots, gates, lamps, air }, breathe) {
   const heads = [], pools = [], lanterns = [], SODIUM = new THREE.Color(1, 0.66, 0.32), DIM = SODIUM.clone().multiplyScalar(0.65), CANDLE = new THREE.Color(1, 0.6, 0.26);
   for (const c of chains) for (let i = 5, q = 0; i < c.n; i++) {
     const where = district(...c.pts[i]), serra = where === 'Serra', old = where === 'Centro Histórico', side = q % 2 ? 1 : -1, big = c.b > W ? 1.5 : 1, half = c.b ?? B, [x, z] = off(c, i, side * (half + (big > 1 ? 0.75 : 0.35))), n = c.nor(i), t = c.tan(i), h = Math.atan2(t[0], t[1]);
-    if (!free(...off(c, i, side * (half + 0.2))) || !clear(x, z, big > 1 ? 40 : serra ? 44 : old ? 17 : 27) || roofed(x, z, big > 1 ? 11.6 : 8.2) || big > 1 && covered(x, z)) continue;
-    q++; taken2.push([x, z, 0]); const y = serra || where === 'Via Expressa' ? 0 : 0.26, put = (g, o, up) => g.translate(o, up, 0).rotateY(h).translate(c.pts[i][0], 0, c.pts[i][1]);
+    if (!free(...off(c, i, side * (half + 0.2))) || !clear(x, z, big > 1 ? 40 : serra ? 44 : old ? 17 : 27) || roofed(x, z, big > 1 ? 11.6 : 8.2) || covered(x, z)) continue;
+    q++; taken2.push([x, z, 0]); const y = serra || where === 'Via Expressa' || where === 'Autódromo' ? 0 : 0.26, put = (g, o, up) => g.translate(o, up, 0).rotateY(h).translate(c.pts[i][0], 0, c.pts[i][1]);
     if (old) { lanterns.push([x, y, z, h]); lamps.push([x, 4.15 + y, z, CANDLE, 0.56]); heads.push(put(new THREE.BoxGeometry(0.26, 0.4, 0.26), side * (half + 0.35), 4.3 + y)); pools.push(put(new THREE.PlaneGeometry(13, 15).rotateX(-Math.PI / 2), side * 5, 0.02)); continue; }
     props.poste.push([x, y, z, facing(n[0] * side, n[1] * side), big]); { const [lx, lz] = off(c, i, side * (half + (big > 1 ? 0.75 : 0.35) - 2.27 * big)); lamps.push([lx, 7.45 * big + y, lz, big > 1 ? DIM : SODIUM, big]); }
     heads.push(put(new THREE.BoxGeometry(0.62 * big, 0.08, 0.3 * big), side * (half + (big > 1 ? 0.75 : 0.35) - 2.27 * big), 7.5 * big + y));
@@ -542,10 +565,10 @@ async function build(scene, { spots, gates, lamps, air }, breathe) {
   // ---------- Via Expressa: pórticos com placas antes de cada saída e torres da ponte ----------
   { const onRing = (g, i) => g.rotateY(Math.atan2(...belt.tan(i))).translate(belt.pts[i][0], 0, belt.pts[i][1]), closest = (x, z) => highway.pts.reduce((b, p, i) => Math.hypot(p[0] - x, p[1] - z) < Math.hypot(highway.pts[b][0] - x, highway.pts[b][1] - z) ? i : b, 0);
     const steel = [], panels = {}, X = belt.b + 0.8, put = (i, x, y, z, w, h, d) => steel.push(onRing(new THREE.BoxGeometry(w, h, d).translate(x, y, z), i));
-    ['BAIRRO DO NEON', 'ZONA INDUSTRIAL', 'ORLA', 'SERRA'].forEach((name, k) => { for (const s of [1, -1]) { // s = sentido de quem lê; a cidade fica à esquerda de quem segue o circuito
+    ['BAIRRO DO NEON', 'ZONA INDUSTRIAL', 'ORLA', 'SERRA', 'AUTÓDROMO'].forEach((name, k) => { const out = k > 3 ? -1 : 1; for (const s of [1, -1]) { // s = sentido de quem lê; a cidade fica à esquerda de quem segue o circuito, e o autódromo à direita
       const i = (closest(...RAMPS[2 * k + (s > 0 ? 1 : 0)].at(-1)) - s * 24 + belt.n) % belt.n;
       for (const e of [1, -1]) put(i, e * X, 3.9, 0, 0.35, 7.8, 0.35); for (const y of [6.3, 7.7]) put(i, 0, y, 0, 2 * X, 0.18, 0.18); for (let q = -X + 1; q < X; q += 2) put(i, q, 7, 0, 0.08, 1.4, 0.08); put(i, -s * 6.4, 7, -s * 0.05, 10.1, 2.6, 0.12); // o verso da placa é chapa lisa
-      (panels[(s > 0 ? '← ' : '') + name + (s > 0 ? '' : ' →')] ??= []).push(onRing(new THREE.PlaneGeometry(10, 2.5).rotateY(s > 0 ? Math.PI : 0).translate(-s * 6.4, 7, -s * 0.25), i));
+      (panels[(s * out > 0 ? '← ' : '') + name + (s * out > 0 ? '' : ' →')] ??= []).push(onRing(new THREE.PlaneGeometry(10, 2.5).rotateY(s > 0 ? Math.PI : 0).translate(-s * 6.4, 7, -s * 0.25), i));
     } });
     add(mergeGeometries(steel), new THREE.MeshLambertMaterial({ color: 0x8a8f9c, emissive: 0x14161c })).castShadow = true;
     for (const [name, geos] of Object.entries(panels)) add(mergeGeometries(geos), basic(0xffffff, { map: canvasTex(1024, 256, (g, w, h) => {
@@ -578,7 +601,8 @@ async function build(scene, { spots, gates, lamps, air }, breathe) {
     const bark = new THREE.MeshLambertMaterial({ map: tex('casca', { flipY: false }), vertexColors: true, color: new THREE.Color(1.7, 1.7, 1.8) }), leafy = thin(new THREE.MeshLambertMaterial({ map: tex('folhas', { flipY: false }), vertexColors: true, color: new THREE.Color(3.2, 3.2, 3.2), ...cut })), photo = card(thin(new THREE.MeshLambertMaterial({ map: tex(file + '-longe', { flipY: false }), color: new THREE.Color(2, 2, 2), alphaTest: 0.45 })), true);
     const inst = (g, m, n) => { const k = new THREE.InstancedMesh(g, m, n); k.frustumCulled = false; k.count = 0; k.castShadow = true; scene.add(k); return k; };
     const own = new Map(), dress = (name, leaf) => { if (!name) return leaf ? leafy : bark; if (!own.has(name)) { const o = { map: tex(name, { flipY: false }), vertexColors: true }; o.map.repeat.setScalar(32767 / 2048); own.set(name, leaf ? thin(new THREE.MeshLambertMaterial({ ...o, ...cut, color: new THREE.Color(2.4, 2.4, 2.4) })) : new THREE.MeshLambertMaterial({ ...o, color: new THREE.Color(1.6, 1.6, 1.7) })); } return own.get(name); }; // no pacote da mata cada espécie tem folha e casca próprias
-    const sets = Object.entries(plants).filter(([name]) => kinds[name]).map(([name, list]) => {
+    const sets = Object.entries(plants).filter(([name]) => kinds[name]).map(([name, flat0]) => {
+      const list = flat0.map(([x, y, z, ...more]) => [x, y + rise(x, z), z, ...more]);
       const { h, w, scale, parts } = kinds[name], u0 = order.indexOf(name) / order.length, u1 = u0 + 1 / order.length, a = w / 0.98, b = h / 0.98; if (SHED[name]) { const hue = new THREE.Color(SHED[name]); for (const t of list) shedding.push([t[0], t[1], t[2], h * t[4], hue]); }
       const near = parts.map(p => {
         const g = new THREE.BufferGeometry(), i16 = new THREE.InterleavedBuffer(new Int16Array(bin, p.at, p.verts * 10), 10), i8 = new THREE.InterleavedBuffer(new Int8Array(bin, p.at, p.verts * 20), 20), u8 = new THREE.InterleavedBuffer(new Uint8Array(bin, p.at, p.verts * 20), 20);
@@ -609,7 +633,7 @@ async function build(scene, { spots, gates, lamps, air }, breathe) {
   const fade = canvasTex(4, 128, (g, w, h) => { const r = g.createLinearGradient(0, 0, 0, h); r.addColorStop(0, '#000'); r.addColorStop(1, '#fff'); g.fillStyle = r; g.fillRect(0, 0, w, h); });
   const beam = new THREE.CylinderGeometry(3.2, 3.2, 70, 24, 1, true).translate(0, 35, 0), ring = new THREE.RingGeometry(5.6, 6.2, 48).rotateX(-Math.PI / 2).translate(0, 0.04, 0);
   for (const p of spots) {
-    const g = new THREE.Group(); g.position.set(p.at[0], p.at[3] ?? 0, p.at[1]);
+    const g = new THREE.Group(); g.position.set(p.at[0], (p.at[3] ?? 0) + rise(...p.at), p.at[1]);
     const light = new THREE.Mesh(beam, new THREE.MeshBasicMaterial({ map: fade, color: p.color, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
     const floor = new THREE.Mesh(ring, basic(p.color, { transparent: true, depthWrite: false })); light.renderOrder = 6; floor.renderOrder = 4;
     const label = new THREE.Sprite(new THREE.SpriteMaterial({ depthWrite: false, fog: false, map: canvasTex(512, 96, (c, w, h) => { c.font = 'italic bold 60px Bahnschrift, Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 10; c.strokeStyle = '#05060c'; c.strokeText(p.name, w / 2, h / 2, w - 30); c.fillStyle = p.color; c.fillText(p.name, w / 2, h / 2, w - 30); }) }));
@@ -640,6 +664,11 @@ async function build(scene, { spots, gates, lamps, air }, breathe) {
   await breathe();
   // ---------- Decoração de corrida: muros de neon fechando o circuito, placas, setas, largada e traçado ----------
   const courses = new Map();
+  // Põe uma malha pronta em cima do relevo da Serra
+  function climb(m, long) {
+    const g = m.geometry, a = {}; if (g.groups.length || g.attributes.position?.isInterleavedBufferAttribute) return; for (const k in g.attributes) a[k] = [g.attributes[k].array, g.attributes[k].itemSize];
+    const r = drape(a, g.index?.array, long); if (!r) return; const n = new THREE.BufferGeometry(); for (const k in r.attrs) n.setAttribute(k, new THREE.Float32BufferAttribute(...r.attrs[k])); if (r.index) n.setIndex(r.index instanceof Array ? r.index : [...r.index]); m.geometry = n;
+  }
   // Reta de arrancada: faixas, muros, placas de quanto falta, semáforo e chegada
   function dragStrip(id) {
     const { from, dir, length: L } = STRIPS[id], group = new THREE.Group(), put = adder(group), D = W - 0.04, turn = Math.atan2(...dir); scene.add(group);
@@ -668,7 +697,7 @@ async function build(scene, { spots, gates, lamps, air }, breathe) {
     // placas de distância até o ápice: referência de freada para quem corre sem o traçado
     for (const m of fast ? [300, 200, 100] : [150, 100, 50]) put(mergeGeometries(t.corners.map(c => {
       const i = (c.apex - Math.round(m / t.ds) + N) % N, s = line[c.apex] > 0 ? -1 : 1;
-      return on(new THREE.PlaneGeometry(1.7 * S, 1.1 * S).rotateY(Math.PI).translate(s * (D + 0.7 * S), 1.7 * S, 0), i);
+      const hung = !fast && covered(...pts[i]); return on(new THREE.PlaneGeometry(1.7 * S, 1.1 * S).rotateY(Math.PI).translate(s * (hung ? D - 0.9 : D + 0.7 * S), hung ? 4.2 : 1.7 * S, 0), i); // no túnel da Serra ela fica pendurada na parede
     })), basic(0xffffff, { map: canvasTex(128, 80, (g, w, h) => {
       g.fillStyle = '#a9abb4'; g.fillRect(0, 0, w, h); g.fillStyle = '#c4122b'; g.fillRect(0, h - 12, w, 12);
       g.fillStyle = '#111'; g.font = 'bold 56px Bahnschrift, Arial'; g.textAlign = 'center'; g.fillText(m, w / 2, 55);
@@ -692,7 +721,7 @@ async function build(scene, { spots, gates, lamps, air }, breathe) {
     const geo = ribbon(t, i => [line[i] + 0.22, 0.03], i => [line[i] - 0.22, 0.03]); geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array((N + 1) * 6), 3));
     const guide = put(geo, basic(0xffffff, { vertexColors: true, transparent: true, opacity: 0.75, depthWrite: false }), { order: 4 });
     const paint = w => {
-      const c = geo.attributes.color;
+      const c = guide.geometry.attributes.color; // na Serra a linha ganhou uma malha nova, que sobe o morro
       for (let j = 0; j < 70; j++) {
         const i = (w.idx + j) % N, over = w.vx - w.track.ideal.v[i], [r, g, b] = over > 2 ? [1, 0.08, 0.1] : over > -3 ? [1, 0.65, 0.05] : [0.05, 0.85, 0.4];
         for (const q of i === 0 ? [0, N] : [i]) { c.setXYZ(2 * q, r, g, b); c.setXYZ(2 * q + 1, r, g, b); }
@@ -700,13 +729,14 @@ async function build(scene, { spots, gates, lamps, air }, breathe) {
       c.needsUpdate = true;
     };
     if (t.y) group.traverse(({ geometry: g }) => { if (!g) return; const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + HIGH(p.getX(i))); }); // rodovia: tudo sobe para cima do viaduto
+    else for (const m of group.children) climb(m, m === guide ? Infinity : undefined); // e na Serra, junto com o morro. O traçado não é partido: as cores dele andam pela ordem dos pontos
     const out = { id, track: t, group, guide, paint }; courses.set(id, out); return out;
   }
   const arch = new THREE.Group(); arch.visible = false; scene.add(arch);
   // Chegada de um desafio: pórtico e faixa xadrez no fim do trecho
   { const put = adder(arch), chess = canvasTex(256, 32, (g, w, h) => { for (let x = 0; x < 16; x++) for (let y = 0; y < 2; y++) { g.fillStyle = (x + y) % 2 ? '#f4f4f4' : '#101116'; g.fillRect(x * 16, y * 16, 16, 16); } });
     put(new THREE.PlaneGeometry(2 * W, 2).rotateX(-Math.PI / 2).translate(0, 0.035, 0), basic(0xffffff, { map: chess, transparent: true, depthWrite: false }), { order: 4.1 }); put(new THREE.PlaneGeometry(2 * W, 1.1).rotateY(Math.PI).translate(0, 6, 0), basic(0xffffff, { map: chess, side: THREE.DoubleSide })); put(new THREE.BoxGeometry(2 * W, 0.12, 0.2).translate(0, 5.35, 0), basic(new THREE.Color(0.7, 1.2, 3))); }
-  function bow({ pts, tan }, i) { arch.position.set(pts[i][0], 0, pts[i][1]); arch.rotation.y = Math.atan2(tan[i][0], tan[i][1]); }
+  function bow({ pts, tan }, i) { const [gx, gz] = slant(...pts[i]); arch.position.set(pts[i][0], rise(...pts[i]), pts[i][1]); arch.rotation.set(-Math.atan(gx * tan[i][0] + gz * tan[i][1]), Math.atan2(tan[i][0], tan[i][1]), 0, 'YXZ'); }
   // Mostra um circuito montado, ou a cidade livre com id = null
   function show(id, span) {
     const now = id && course(id); arch.visible = !!span; if (span) bow(trackBy(id), span[1]);
@@ -714,6 +744,10 @@ async function build(scene, { spots, gates, lamps, air }, breathe) {
     free3.visible = !id; return now;
   }
   await breathe();
+  createAutodromo({ add, basic, additive, canvasTex, copies, ribbon, asphalt: plain }); thicket(trackBy('autodromo').pts.filter((_, i) => i % 3 === 0), 48, 5, 6, 130);
+  await breathe();
+  for (const m of [...scene.children]) if (m.isMesh && !m.isInstancedMesh && m.frustumCulled && m !== ground) { climb(m, m.geometry === landGeo ? Infinity : undefined); await breathe(); }
+  for (const l of lamps) l[1] += rise(l[0], l[2]);
   // Malha opaca que cobre o mapa inteiro vira ladrilhos com os mesmos vértices: só vão para a placa os que estão à vista
   const TILE = 1200, own = m => Object.hasOwn(m, 'onBeforeRender');
   for (const m of [...scene.children]) {
@@ -741,5 +775,5 @@ async function build(scene, { spots, gates, lamps, air }, breathe) {
   }
   const people = createPeople(scene, kerb.loops, hard, placed, district, breathe, Promise.all(files)); // entra depois do resto da cidade, sem segurar a saída da garagem
   built(); await Promise.all(files);
-  return { shedding, people, yards, show, shadow, detail: setDetail };
+  return { sign, shedding, people, yards, show, shadow, detail: setDetail };
 }

@@ -17,6 +17,7 @@ export const toNext = done => { const n = STEPS.find(n => n > medals(done)); ret
 export const GROUPS = [
   ...CHIEFS.map(c => ({ name: venue(c.track).name, main: true, events: [...region(c), c] })).sort((a, b) => Math.min(...a.events.map(e => EVENTS.indexOf(e))) - Math.min(...b.events.map(e => EVENTS.indexOf(e)))),
   { name: diz('Final da carreira'), main: true, events: [FINAL] },
+  { name: diz('Autódromo'), events: EVENTS.filter(e => e.track === 'autodromo') },
   { name: diz('Rodovias'), events: EVENTS.filter(e => HIGHWAYS[e.track]) },
   { name: diz('Desafios de curva'), events: EVENTS.filter(e => e.type === 'curve') },
   { name: diz('Provas na chuva'), events: EVENTS.filter(e => e.rain) },

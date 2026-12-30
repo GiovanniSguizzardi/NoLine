@@ -9,6 +9,7 @@ export const GRADES = {
   'Centro Histórico': { dark: [0.05, 0.022, 0.01], light: [1.08, 1.01, 0.86], sat: 1.06, punch: 0.08 },
   Chinatown: { dark: [0.028, 0.03, 0.012], light: [1.09, 1.02, 0.84], sat: 1.1, punch: 0.08 }, // sépia da foto de referência
   'Zona Industrial': { dark: [0.032, 0.036, 0], light: [1.06, 1.04, 0.84], sat: 0.88, punch: 0.06 },
+  Autódromo: { dark: [0.01, 0.022, 0.05], light: [1.02, 1.02, 1], sat: 1.08, punch: 0.08 },
   'Via Expressa': { dark: [0, 0.022, 0.075], light: [1.13, 1, 0.84], sat: 1.12, punch: 0.06 },
 };
 const NONE = { dark: [0, 0, 0], light: [1, 1, 1], sat: 1, punch: 0 }; // garagem: a imagem sai como entrou

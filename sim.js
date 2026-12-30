@@ -1,5 +1,6 @@
 // Simulação pura (sem gráficos): pista, traçado ideal, física do carro e avaliação de curvas.
 // Unidades: metros, segundos, radianos. Rumo h=0 aponta para +z; positivo = esquerda.
+import { diz } from './idioma.js';
 
 const G = 9.81;
 export const DT = 1 / 120;
@@ -54,13 +55,23 @@ export const TUNES = {
   saba: tune(1420, 420, 1.83, 23, 1.12, 0.5, 0.5),
   goblin: tune(1595, 480, 1.85, 23, 1.12, 0.52, 0.5),
   brisa: tune(960, 180, 1.73, 24, 1, 0.43, 1.1),
-  asti: tune(1250, 275, 1.74, 21, 1.12, 0.5, 1),
+  asti: tune(1250, 280, 1.745, 21, 1.35, 0.55, 1), // rali: arranca mais que todos e perde na reta longa
   rd00: tune(880, 230, 1.81, 25, 1.06, 0.42, 0.6),
+  suzume: tune(1240, 270, 1.77, 22, 1.03, 0.44, 0.9),
+  kaze7: tune(1430, 300, 1.775, 21, 1.05, 0.45, 0.8),
+  ferrao: tune(1430, 385, 1.81, 22, 1.11, 0.47, 0.7),
   vortex: tune(1500, 470, 1.86, 23, 1.13, 0.52, 0.5),
   azura: tune(1290, 265, 1.68, 20, 1.02, 0.45, 1.1),
   toyama: tune(1400, 295, 1.76, 21, 1.1, 0.46, 0.9),
   cheetah: tune(1500, 410, 1.81, 22, 1.12, 0.5, 0.6),
 };
+
+// ---------- JEITO DE DIRIGIR: carros que rendem de lado. Sem usar a técnica, a direção é a de sempre; os outros carros ganham no traçado ----------
+// angle = até quanto o carro fica de lado (rad); quick = rapidez para girar (rad/s²); front = parte da força que vai para a frente; keep = quanto da velocidade o atrito de lado não come; flick = aceita o pêndulo escandinavo; bite = pneu a mais enquanto está de lado; loose = aderência na terra (os outros: LOOSE)
+const RALLY = { angle: 0.72, quick: 13, front: 0.5, keep: 0.35, flick: true, bite: 1, loose: 1 }, MUSCLE = { angle: 0.85, quick: 7.5, front: 0, keep: 0.3, flick: false, bite: 0.96, loose: 0.8 };
+export const STYLES = { asti: RALLY, thunder: RALLY, toyama: RALLY, dodge: MUSCLE, phoenix: MUSCLE }, styleOf = id => STYLES[id] === RALLY ? 'rali' : STYLES[id] ? 'muscle' : '';
+for (const id in STYLES) TUNES[id].slide = STYLES[id];
+export const LOOSE = 0.72;
 
 // ---------- MELHORIAS COMPRADAS: quanto cada nível muda. Sem nenhuma, devolve o acerto original intacto ----------
 export const STAGES = { engine: { s1: 1.07, s2: 1.14, s3: 1.22 }, tires: { s1: 1.025, s2: 1.05, s3: 1.08 }, weight: { s1: 0.96, s2: 0.92, s3: 0.88 },
@@ -75,7 +86,7 @@ function parts(C, mods) {
   if (all.every(x => x === 1)) return C;
   // arrancada sobe pouco (0.15): com 0.3 os carros mais fortes já raspam o muro na saída, mesmo no traçado ideal
   // brakeGrip e brake compensam pneu e peso: só a peça de freio muda a freada
-  return { ...C, power: C.power * p * t, maxDrive: Math.min(C.maxDrive * m * t ** 2 * (1 + 0.15 * (p / m - 1)), 4.8 * C.mu * g * C.mass * m), // teto: o que o pneu segura
+  return { ...C, power: C.power * p * t, maxDrive: Math.min(C.maxDrive * m * t ** 2 * (1 + 0.15 * (p / m - 1)), (C.slide?.front ? 6 : 4.8) * C.mu * g * C.mass * m), // teto: o que o pneu segura; nas quatro, mais
     mu: C.mu * g, brakeGrip: C.brakeGrip / g * b, bite: b, cgH: C.cgH / b, // freia mais forte sem aliviar mais a traseira: o equilíbrio na entrada da curva é o de fábrica
     mass: C.mass * m, inertia: C.inertia * m, stability: C.stability * m * (1 + 0.5 * (1 - d)), roll: C.roll * m, brake: C.brake * m * b, engineBrake: C.engineBrake * m,
     drag: C.drag * a, nitroUse: C.nitroUse / n, nitroGain: C.nitroGain + 0.3 * (n - 1),
@@ -170,7 +181,7 @@ export function speedProfile(track, offsets, C = track.car) {
 }
 
 // N precisa ser múltiplo de 16; ideal = false pula a busca do traçado (trânsito)
-export function buildTrack({ verts = CIRCUIT, start = 170, N = 672, ideal = true, half = TRACK.half, wall = TRACK.wall, top = 85, hold = 1, lim = half - 1.3 } = {}) {
+export function buildTrack({ verts = CIRCUIT, start = 170, N = 672, ideal = true, half = TRACK.half, wall = TRACK.wall, top = 85, hold = 1, lim = half - 1.3, grit } = {}) {
   const { pts, length } = resample(roundedPath(verts), N, start);
   const at = i => pts[(i % N + N) % N];
   const tan = pts.map((_, i) => {
@@ -191,7 +202,7 @@ export function buildTrack({ verts = CIRCUIT, start = 170, N = 672, ideal = true
     if (s > 1) for (let i = 0; i < N; i += s) line[i + s / 2] = (line[i] + line[(i + s) % N]) / 2;
   }
 
-  return withCar({ N, pts, tan, nor, length, ds: length / N, line, half, wall, top, hold }, CAR);
+  return withCar({ N, pts, tan, nor, length, ds: length / N, line, half, wall, top, hold, ...(grit && { grit }) }, CAR);
 }
 
 // A mesma pista vista por um carro: velocidades ideais e pontos de freada dele
@@ -229,7 +240,7 @@ function findCorners(v, N) {
 export function createWorld(track) {
   const w = {
     track, x: 0, z: 0, y: 0, /* altura do asfalto: só a cidade muda (viadutos) */ h: 0, vx: 0, vy: 0, r: 0, ax: 0, steer: 0, idx: 0, s: 0, e: 0,
-    slipF: 0, slipR: 0, nitro: 0.3, boosting: false, dry: false, score: 0, streak: 0,
+    slipF: 0, slipR: 0, nitro: 0.3, frail: false, /* sente as batidas fortes: só o jogador */ daze: 0, /* segundos que o motor ainda falha */ burn: 0, beat: 0, /* cavalinho de pau */ pilot: false, /* pode usar a derrapagem do carro: só o jogador */ slide: 0, /* 0 a 1: quanto já está de lado */ sway: 0, loose: false, /* está na terra */ boosting: false, dry: false, score: 0, streak: 0,
     lapT: 0, lapOn: false, half: false, times: [], corner: null, events: [],
     roam: null, // na cidade, vira a função que cuida das paredes no lugar da pista
   };
@@ -249,9 +260,23 @@ export function steerLimit(v, C = CAR) {
   return Math.min(0.6, Math.atan((C.a + C.b) * C.mu * G / Math.max(v * v, 1)) + 0.12);
 }
 
-// input: steer -1..1 (+ esquerda), throttle 0..1, brake 0..1, handbrake, nitro
+// Derrapagem controlada: decide se ela começa, segue ou acaba. Começa com um toque no freio de mão, com freio e acelerador juntos ou, no rali, com o pêndulo (vira para fora, solta o pé e joga para dentro)
+function glide(w, input, st) {
+  const { steer } = input, side = Math.sign(steer), hard = Math.abs(steer) > 0.3, both = input.brake > 0.3 && input.throttle > 0.3;
+  const swing = st.flick && w.vx > 13 && Math.abs(steer) > 0.6 && w.sway * side < -0.3 && (input.brake > 0.2 || input.throttle < 0.2);
+  w.sway += (steer - w.sway) * 3.5 * DT; // para que lado o peso estava há um instante
+  if (hard && w.vx > 8 && (input.handbrake || both || swing)) w.sliding = true;
+  else if (w.vx < 6 || Math.abs(steer) < 0.12 && Math.abs(w.vy) < 0.1 * w.vx) w.sliding = false; // soltou o volante e o carro já endireitou: agarra de novo
+  w.slide = clamp(w.slide + (w.sliding ? 5 : -4) * DT, 0, 1);
+}
+
+const SPIN = 2.25; // rad/s do cavalinho de pau já embalado, no carro de referência: uma volta em 2,8 s. O pesado roda mais devagar
+// input: steer -1..1 (+ esquerda), throttle 0..1, brake 0..1, handbrake, nitro, pull (só no câmbio manual)
 export function step(w, input) {
-  const C = w.track.car, L = C.a + C.b, dt = DT;
+  let C = w.track.car; const L = C.a + C.b, dt = DT, st = w.pilot ? C.slide : null;
+  if (w.track.grit) { w.grit = Math.abs(w.e) > w.track.half + 0.9; if (w.pilot) w.loose = w.grit; } // autódromo: fora do asfalto é brita
+  if (w.pilot && w.loose) C = { ...C, mu: C.mu * (st?.loose ?? LOOSE), maxDrive: C.maxDrive * (st?.loose ?? LOOSE) }; // ponytail: na terra só o jogador perde aderência; trânsito e polícia quase nunca passam nos atalhos
+  if (st) glide(w, input, st); const sl = st ? w.slide : 0;
 
   // Volante: mais fechado em alta; ajuda parcial de contraesterço se a traseira sair
   const drift = w.vx > 5 ? Math.atan2(w.vy, w.vx) : 0;
@@ -265,41 +290,62 @@ export function step(w, input) {
   const Fzr = Math.max(500, C.mass * (G * C.a + cg * w.ax) / L);
 
   if (w.nitro >= 0.1) w.dry = false; // tanque seco só volta a empurrar com 10%: sem isto, o pinguinho que a cidade devolve a cada passo valia um empurrão inteiro. Toda curva boa dá mais que isso
-  w.boosting = !!input.nitro && !w.dry && w.nitro > 0 && input.throttle > 0.1 && w.vx > 5;
+  if (w.daze > 0) w.daze = Math.max(0, w.daze - dt);
+  w.boosting = !!input.nitro && !w.dry && !w.daze && w.nitro > 0 && input.throttle > 0.1 && w.vx > 5;
   if (w.boosting) { w.nitro = Math.max(0, w.nitro - C.nitroUse * dt); w.dry = w.nitro === 0; }
-  const throttle = input.throttle * (1 - input.brake); // o freio sempre vence o acelerador
+  const throttle = input.throttle * (1 - input.brake * (1 - 0.6 * sl)); // o freio sempre vence o acelerador; de lado, menos: é a técnica do pé esquerdo
   let drive = throttle * Math.min(C.maxDrive, C.power / Math.max(w.vx, 1));
   if (w.boosting) drive *= C.nitroGain;
+  if (w.daze > 0) drive *= 0.45;
+  if (input.pull !== undefined) drive *= input.pull; // câmbio manual (cambio.js)
   let brk = input.brake * C.brake;
   if (w.vx < 1 && input.brake > 0.1 && input.throttle < 0.1) { drive = w.vx > -14 ? -5.2 * C.mass * input.brake : 0; brk = 0; } // ré: até 50 km/h, igual para carro leve e pesado
   const dir = clamp(w.vx * 2, -1, 1);
   // Limites de freio (ABS) e tração: sobra pouco pneu para curvar quando se pisa tudo
-  const capF = C.mu * Fzf, capR = C.mu * C.rearGrip * Fzr;
-  const FxF = -dir * Math.min(brk * C.brakeFront, 0.95 * C.brakeGrip * capF);
+  const mu = sl ? C.mu * (1 + (st.bite - 1) * sl) : C.mu, capF = mu * Fzf, capR = mu * C.rearGrip * Fzr;
+  let FxF = -dir * Math.min(brk * C.brakeFront, 0.95 * C.brakeGrip * capF); if (sl) { FxF += drive * st.front * sl; drive *= 1 - st.front * sl; } // nas quatro: a frente puxa o carro para onde ela aponta
   // Controle de tração: quanto mais a traseira já está curvando, menos potência passa
   const slide = Math.atan2(w.vy - C.b * w.r, Math.max(Math.abs(w.vx), 3)) / 0.16;
-  const traction = 0.86 * Math.max(0.15, 1 - slide * slide);
+  let traction = 0.86 * Math.max(0.15, 1 - slide * slide); if (sl) traction += (0.86 - traction) * sl;
   let FxR = clamp(drive - dir * (brk * (1 - C.brakeFront) + C.engineBrake * (1 - throttle)), -0.75 * C.brakeGrip * capR, traction * capR);
   if (input.handbrake) FxR = -dir * 0.55 * capR;
+  // Cavalinho de pau: freio de mão com o volante virado. Parado ou devagar, acelerar faz a traseira varrer em volta da frente; andando, o carro dá meia-volta. Acima de 120 km/h fica só o freio de mão
+  const pace = Math.hypot(w.vx, w.vy), whirl = !!input.handbrake && Math.abs(input.steer) > 0.3 && pace < 33 && (pace > 4 || input.throttle > 0.5), donut = whirl && input.throttle > 0.5 && pace < 7;
+  if (whirl || w.burn) { w.burn = clamp((w.burn ?? 0) + (whirl ? 1.1 : -2.5) * dt, 0, 1); w.beat = whirl ? (w.beat ?? 0) + 5.2 * dt : 0; } // burn = quanto já embalou, 0 a 1; beat = o vaivém do pneu que agarra e solta
 
   const vref = Math.max(Math.abs(w.vx), 5);
   w.slipF = Math.atan2(w.vy + C.a * w.r, vref) - w.steer * (w.vx < 0 ? w.vx / vref : dir); // de ré, bem devagar, ela roda junto com o volante em vez de rodopiar no lugar
   w.slipR = Math.atan2(w.vy - C.b * w.r, vref);
+  const stiff = sl ? C.stiff + (5 - C.stiff) * sl : C.stiff; // de lado o pneu responde aos poucos: mais volante, mais curva
   const tyre = (cap, slip, fx) => {
     const used = fx * w.vx < 0 ? fx * C.brakeTurn / (cap * C.brakeGrip) : fx / cap;
-    return -cap * Math.sin(1.3 * Math.atan(C.stiff * slip)) * Math.sqrt(1 - Math.min(0.96, used ** 2));
+    return -cap * Math.sin(1.3 * Math.atan(stiff * slip)) * Math.sqrt(1 - Math.min(0.96, used ** 2));
   };
   const air = press(C, w.vx * w.vx), FyF = tyre(capF, w.slipF, FxF) * air;
   const FyR = tyre(capR, w.slipR, FxR) * air * (input.handbrake ? 0.5 : 1);
 
   const cs = Math.cos(w.steer), sn = Math.sin(w.steer);
   const ax = (FxF * cs - FyF * sn + FxR - C.drag * w.vx * Math.abs(w.vx) - C.roll * dir) / C.mass;
-  const ay = (FyF * cs + FxF * sn + FyR) / C.mass;
+  const ay = (FyF * cs + FxF * sn + FyR) / C.mass, drag = w.grit ? dir * Math.min(3.4, 0.6 + Math.abs(w.vx) * 0.12) : 0; // a brita segura o carro
   // Estabilidade: amortece só o giro que não corresponde à curva feita (não rouba aderência)
   const esc = w.vx > 5 && !input.handbrake ? C.stability * (w.r - ay / w.vx) : 500 * w.r;
-  w.vx += (ax + w.vy * w.r) * dt;
+  const vx0 = w.vx, vy0 = w.vy, r0 = w.r;
+  w.vx += (ax - drag + w.vy * w.r) * dt;
   w.vy += (ay - w.vx * w.r) * dt;
   w.r += (C.a * (FyF * cs + FxF * sn) - C.b * FyR - esc) / C.inertia * dt;
+  if (whirl) {
+    const want = input.steer * SPIN * (CAR.mass / C.mass) ** 0.35 * w.burn * w.burn * (3 - 2 * w.burn) * (1 + 0.16 * Math.sin(w.beat));
+    w.r += clamp(want - w.r, -7 * dt, 7 * dt);
+    if (donut) { w.vx = vx0 + clamp(2.8 * w.burn - vx0, -7 * dt, 7 * dt); w.vy = vy0 + clamp(-C.a * w.r - vy0, -9 * dt, 9 * dt); w.r = r0 + clamp(want - r0, -4 * dt, 4 * dt); } // a frente quase parada, a traseira por fora
+  }
+  if (sl && !whirl) { // o piloto pede um ângulo com o volante e o carro gira até ele; a velocidade segue a curva que os pneus fazem
+    const now = Math.atan2(w.vy, Math.max(w.vx, 3)), want = -input.steer * st.angle * (1 - 0.2 * throttle), v = Math.max(8, Math.hypot(w.vx, w.vy));
+    const bend = (ay * Math.cos(now) - ax * Math.sin(now)) / v, turn = bend + 4.5 * (now - want);
+    w.r = r0 + (w.r - r0) * (1 - sl) + clamp(turn - r0, -st.quick * dt, st.quick * dt) * sl;
+    w.vx += st.keep * sl * Math.abs(FyR * Math.sin(now)) / C.mass * throttle * dt;
+    const show = sl > 0.5 && Math.abs(now) > 0.15 && w.vx > 8; if (show && w.corner) w.corner.glide += dt; // vale nota na curva da corrida
+    if (show && w.roam && !w.boosting) w.nitro = Math.min(1, w.nitro + 0.11 * Math.min(1, w.vx / 22) * dt); // na cidade não há nota: enche direto
+  }
   w.ax += (ax - w.ax) * Math.min(1, 8 * dt);
   w.h += w.r * dt;
   const sh = Math.sin(w.h), ch = Math.cos(w.h);
@@ -316,7 +362,7 @@ export function step(w, input) {
 export function skid(w, input) {
   const v = Math.abs(w.vx), side = s => v > 6 ? clamp((Math.abs(s) - 0.11) * 8, 0, 1) : 0, brake = w.vx > 4 ? clamp((input.brake - 0.6) / 0.4, 0, 1) : 0;
   const launch = w.vx > 0.3 && v < 7 && input.throttle > 0.8 ? 1 - v / 7 : 0;
-  return [Math.max(brake, side(w.slipF)), Math.max(brake * 0.55, side(w.slipR), launch * 0.8, input.handbrake && v > 3 ? 1 : 0)];
+  return [Math.max(brake, side(w.slipF)), Math.max(brake * 0.55, side(w.slipR), launch * 0.8, input.handbrake && (v > 3 || input.throttle > 0.5 && Math.abs(w.r) > 1) ? 1 : 0)];
 }
 
 export function locate(w) {
@@ -353,6 +399,13 @@ function walls(w) {
   if (into > 0.8) { w.streak = 0; if (w.corner) w.corner.hit = true; }
 }
 
+// O preço de uma batida forte, só para quem é frail: perde mais velocidade, parte do nitro, e o motor falha por alguns segundos. Raspar de leve não custa nada a mais
+export function hurt(w, force) {
+  if (!w.frail || !(force > 4)) return false; const hard = Math.min(1, (force - 4) / 12);
+  w.vx *= 1 - 0.5 * hard; w.vy *= 1 - 0.5 * hard; w.nitro *= 1 - 0.5 * hard;
+  if (force < 7) return false; w.daze = Math.max(w.daze, 1 + 2 * hard); return true;
+}
+
 // Bate em uma parede: (nx, nz) aponta para ela, (tx, tz) corre ao longo dela. Devolve a força
 export function bounce(w, nx, nz, tx, tz) {
   const sh = Math.sin(w.h), ch = Math.cos(w.h);
@@ -368,7 +421,8 @@ export function bounce(w, nx, nz, tx, tz) {
   const th = Math.atan2(tx, tz) + (vt < 0 ? Math.PI : 0), dh = Math.atan2(Math.sin(th - w.h), Math.cos(th - w.h));
   if (Math.abs(dh) < 1.4) w.r = w.r * 0.8 + dh * 0.6;
   w.touch = [nx, nz, Math.max(into, w.touch?.[2] ?? 0)]; // só para as faíscas
-  if (into > 1.5) w.events.push({ type: 'hit', force: into, n: [nx, nz] }); // n aponta para onde bateu
+  const daze = hurt(w, into);
+  if (into > 1.5) w.events.push({ type: 'hit', force: into, n: [nx, nz], daze }); // n aponta para onde bateu
   return into;
 }
 
@@ -387,7 +441,7 @@ function progress(w) {
   if (crossed(N / 2)) w.half = true;
   if (w.lapOn && w.times[w.idx] === undefined) w.times[w.idx] = w.lapT;
 
-  for (const c of corners) if (crossed(c.start)) w.corner = { c, t: 0, min: Infinity, dev: null, hit: false, nitro: false };
+  for (const c of corners) if (crossed(c.start)) w.corner = { c, t: 0, min: Infinity, dev: null, hit: false, nitro: false, glide: 0 };
   const k = w.corner;
   if (!k) return;
   k.t += DT;
@@ -400,19 +454,21 @@ function progress(w) {
   const entry = grade(k.c.entryTime / k.entryT, 0.72, 0.97);
   const apex = grade(k.dev, 5, 1);
   const exit = grade(w.vx / ideal.v[k.c.exit], 0.65, 0.96);
-  const total = k.hit ? 0 : Math.round(0.35 * entry + 0.3 * apex + 0.35 * exit);
+  const clean = 0.35 * entry + 0.3 * apex + 0.35 * exit, side = k.glide ? grade(k.glide / k.t, 0.05, 0.35) : 0, slid = 0.2 * entry + 0.4 * side + 0.4 * exit, glided = k.glide > 0.3 && slid >= clean; // nos carros de derrapar vale a melhor das duas: pelo traçado ou de lado
+  const total = k.hit ? 0 : Math.round(Math.max(clean, slid));
   w.streak = total >= 70 ? w.streak + 1 : 0;
-  const points = total * Math.max(1, Math.min(5, w.streak)), gain = total >= 50 ? total / 100 * 0.22 : 0;
+  const points = total * Math.max(1, Math.min(5, w.streak)), gain = total >= 50 ? total / 100 * (glided ? 0.28 : 0.22) : 0;
   w.score += points; w.nitro = Math.min(1, w.nitro + gain);
   let tip = '';
-  if (k.hit) tip = 'Bateu no muro: curva zerada';
+  if (k.hit) tip = diz('Bateu no muro: curva zerada');
+  else if (total < 90 && glided) tip = side < exit ? diz('Segure o carro de lado por mais tempo') : diz('Pise fundo antes de endireitar');
   else if (total < 90) {
     const worst = Math.min(entry, apex, exit);
-    tip = worst === apex ? 'Passe mais perto do ápice'
-      : worst === exit ? 'Prepare a saída e acelere mais cedo'
-      : k.vApex < ideal.v[k.c.apex] * 0.88 ? 'Freou demais: leve mais velocidade para a curva' : 'Freie mais tarde e mais forte';
+    tip = worst === apex ? diz('Passe mais perto do ápice')
+      : worst === exit ? diz('Prepare a saída e acelere mais cedo')
+      : k.vApex < ideal.v[k.c.apex] * 0.88 ? diz('Freou demais: leve mais velocidade para a curva') : diz('Freie mais tarde e mais forte');
   }
-  w.events.push({ type: 'corner', entry, apex, exit, total, points, streak: w.streak, tip });
+  w.events.push({ type: 'corner', entry, apex: glided ? side : apex, glided, exit, total, points, streak: w.streak, tip });
 }
 
 // Piloto automático: segue uma linha e um perfil de velocidade (testes e rivais)

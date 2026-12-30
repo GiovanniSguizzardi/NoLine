@@ -69,6 +69,7 @@ export function createAudio() {
       if (calling !== s.id) { alarm?.stop(); alarm = loop('sirene-' + s.id, alarmF); calling = s.id; }
       alarm.speed(s.rate); set(alarmP.pan, s.pan); set(alarmF.frequency, 900 + 14000 * s.gain);
     },
+    backfire() { shot(['fogos1', 'fogos2'], filter('lowpass', 2600, 0.7, fx), { gain: 0.55, rate: 0.8 + 0.15 * Math.random() }); }, // o estouro no escapamento: estalo gravado, abafado pelo cano
     snap() { shot('foto', fx, { gain: 0.25 }); }, // câmera do radar
     shift() { shot('marcha', fx, { gain: 0.18, rate: 0.95 + 0.1 * Math.random() }); },
     win() { shot('torcida', master, { gain: 0.3 }); }, // vitória: a rua comemora
@@ -85,7 +86,7 @@ export function createAudio() {
       set(roadG.gain, Math.min(0.22, speed * 0.0043)); set(roadF.frequency, 150 + speed * 18); road.speed(0.75 + speed * 0.006);
       set(wetG.gain, (place?.wet ?? 0) * Math.min(0.28, speed * 0.0092)); wet.speed(0.8 + speed * 0.005);
       set(nosG.gain, boost * 0.5);
-      if (boost && !boosting) shot('vapor2', fx, { gain: 0.3 });
+      if (boost && !boosting) { shot('vapor2', fx, { gain: 0.55, rate: 1.1 }); this.backfire(); }
       boosting = boost;
     },
   };

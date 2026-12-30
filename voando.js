@@ -1,5 +1,6 @@
 // O que voa pela cidade: poeira acesa pelos postes e faróis, folhas que caem das árvores de verdade e gaivotas na orla e no porto. Só desenho.
 // Poeira e folhas usam o molde da chuva (clima.js): a placa de vídeo calcula tudo, e só existe o que está perto da câmera
+import { ground as rise } from './morro.js';
 import * as THREE from 'three';
 import { nearest, trackBy } from './cidade.js';
 import { HIDE, RAIN_LAYER } from './clima.js';
@@ -41,7 +42,7 @@ export function createAirborne(scene, { cloud, u }, trees) {
       vAt = position.xy; int k = gl_InstanceID % ${TREES}; if (k >= uTrees) { ${HIDE} } vec4 T = uTree[k];
       float life = 9.0 + 8.0 * seed.x, t = uTime / life + seed.y * 9.0, n = floor(t), f = fract(t), g = min(1.0, f / 0.72), a = 6.2832 * dice(n), top = T.w * (0.35 + 0.35 * dice(n + 0.3)); // cai em 72% da vida e descansa no chão no resto
       vec3 p = T.xyz + vec3(cos(a), 0.0, sin(a)) * T.w * 0.2 * sqrt(dice(n + 0.6)); float still = 1.0 - smoothstep(0.94, 1.0, g), w = uTime * (1.3 + seed.z) + seed.x * 60.0;
-      float b = 6.2832 * dice(n + 2.3); vec3 end = uRoad[k].z > 0.5 && dice(n + 1.1) < 0.65 ? vec3(uRoad[k].x, 0.0, uRoad[k].y) + vec3(cos(b), 0.0, sin(b)) * 7.0 * sqrt(dice(n + 2.9)) : p + vec3(0.8, 0.0, 0.35) * top * 0.4; // a maioria vai parar no asfalto da frente
+      float b = 6.2832 * dice(n + 2.3); vec3 end = uRoad[k].z > -1.0 && dice(n + 1.1) < 0.65 ? vec3(uRoad[k].x, uRoad[k].z, uRoad[k].y) + vec3(cos(b), 0.0, sin(b)) * 7.0 * sqrt(dice(n + 2.9)) : p + vec3(0.8, 0.0, 0.35) * top * 0.4; // a maioria vai parar no asfalto da frente
       p.xz = mix(p.xz, end.xz, g * (0.4 + 0.6 * g)); p.y = mix(p.y + top, end.y + 0.05, g); p += vec3(sin(w), 0.0, cos(w * 0.8)) * 0.45 * still;
       vec2 r = p.xz - uCar.xz, way = vec2(sin(uCar.w), cos(uCar.w)); float push = uGust * exp(-dot(r, r) / 14.0) * step(abs(p.y - uCar.y), 4.0); // o carro passa e levanta as do chão
       p += vec3(way.x, 0.0, way.y) * push * 1.4 + vec3(r.x, 0.0, r.y) * push * 0.3; p.y += push * (0.5 + 0.9 * dice(n + 0.9)); still = max(still, push);
@@ -70,7 +71,7 @@ export function createAirborne(scene, { cloud, u }, trees) {
       time += dt; const { x, z } = camera.position, dry = Math.max(0, 1 - f.rain * 3);
       dust.uDust.value = 0.5 * dusty * dry * (1 - 0.7 * f.wet); motes.visible = detail > 0.5 && dust.uDust.value > 0.005;
       camera.getWorldDirection(look); const { x: ax, z: az } = at.copy(camera.position).addScaledVector(look, 22); // as árvores logo à frente
-      if (Math.hypot(ax - px, az - pz) > 5 || seen !== trees.length) { px = ax; pz = az; seen = trees.length; slots = pickTrees(trees, slots, ax, az); slots.forEach((t, i) => { fall.uTree.value[i].set(t[0], t[1], t[2], t[3]); fall.uHue.value[i].setFromColor(t[4]); const q = t[5] ??= nearest(t[0], t[2], false, 'baixo'); fall.uRoad.value[i].set(q.px ?? 0, q.pz ?? 0, +(q.r < 22)); }); fall.uTrees.value = slots.length; }
+      if (Math.hypot(ax - px, az - pz) > 5 || seen !== trees.length) { px = ax; pz = az; seen = trees.length; slots = pickTrees(trees, slots, ax, az); slots.forEach((t, i) => { fall.uTree.value[i].set(t[0], t[1], t[2], t[3]); fall.uHue.value[i].setFromColor(t[4]); const q = t[5] ??= nearest(t[0], t[2], false, 'baixo'); fall.uRoad.value[i].set(q.px ?? 0, q.pz ?? 0, q.r < 22 ? rise(q.px, q.pz) : -9); }); fall.uTrees.value = slots.length; }
       leaves.visible = detail > 0.4 && slots.length > 0; leaves.geometry.instanceCount = TREES * (detail > 0.75 ? EACH : 14);
       fall.uGust.value += (Math.min(1, speed / 28) * (1 - f.wet) - fall.uGust.value) * (1 - Math.exp(-dt * 3)); fall.uDay.value.set(sky.color.r, sky.color.g, sky.color.b).multiplyScalar(sky.intensity * 0.9);
       gulls.visible = f.rain < 0.5 && under < 0.5 && homes.some(h => Math.hypot(h[0] - x, h[2] - z) < 420); if (!gulls.visible) return; // na chuva elas sobem e somem
