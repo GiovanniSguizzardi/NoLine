@@ -796,7 +796,7 @@ export default {
   "pessoas nas calçadas": ["people on the sidewalks", "gente en las aceras"],
   "Cheetah '84 e Saba V12": ["Cheetah '84 and Saba V12", "Cheetah '84 y Saba V12"],
   "Kessel Turbo '75 e carro de trânsito": ["Kessel Turbo '75 and traffic car", "Kessel Turbo '75 y auto de tránsito"],
-  "Bandido e Phoenix": ["Bandido and Phoenix", "Bandido y Phoenix"],
+  "Motor do Bandido V8: gravação V8 Mustang big block, fornecida por M1str4l.": ["Bandido V8 engine: V8 Mustang big block recording, provided by M1str4l.", "Motor del Bandido V8: grabación V8 Mustang big block, proporcionada por M1str4l."],
   "Arraia V8 e Ferrão '13": ["Arraia V8 and Ferrão '13", "Arraia V8 y Ferrão '13"],
   "Toyama XR, Azura, NFR '90, Asti Stradale, Suzume '00 e Turbinho": ["Toyama XR, Azura, NFR '90, Asti Stradale, Suzume '00 and Turbinho", "Toyama XR, Azura, NFR '90, Asti Stradale, Suzume '00 y Turbinho"],
   "Toyama XR e Asti Stradale": ["Toyama XR and Asti Stradale", "Toyama XR y Asti Stradale"],
@@ -1320,5 +1320,7 @@ export default {
   "A carreira mistura mais as provas: rodovia, chuva, arrancada e desafio de curva aparecem pelo caminho.": ["The career mixes events more: highway, rain, drag and corner challenges show up along the way.", "La carrera mezcla más las pruebas: autopista, lluvia, arrancones y desafíos de curva aparecen en el camino."],
   "Quem perde duas vezes seguidas para o mesmo chefe encontra ele um pouco mais lento.": ["Lose twice in a row to the same boss and they will be a little slower next time.", "Quien pierde dos veces seguidas contra el mismo jefe lo encuentra un poco más lento."],
   "Os rivais e os chefes ganharam rosto, no celular e na largada.": ["Rivals and bosses now have faces, on the phone and at the start line.", "Los rivales y los jefes ahora tienen rostro, en el celular y en la salida."],
+  "Som novo no Bandido V8": ["New sound for the Bandido V8", "Sonido nuevo en el Bandido V8"],
+  "O Bandido V8 ganhou outra gravação de motor, mais encorpada e que sobe lisa com o giro.": ["The Bandido V8 has a new engine recording, fuller and rising smoothly with the revs.", "El Bandido V8 tiene otra grabación de motor, con más cuerpo y que sube suave con las vueltas."],
   "O jogo ficou mais leve de baixar.": ["The game is lighter to download.", "El juego pesa menos al descargarse."],
 };
