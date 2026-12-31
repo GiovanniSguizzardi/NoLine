@@ -188,7 +188,7 @@ export function roam(w) {
   const s = Math.sin(w.h), c = Math.cos(w.h); let hit = null;
   for (const [a, b] of BODY) { const x = w.x + a * c + b * s, z = w.z - a * s + b * c; let e = edge(x, z, false, w.y); if (e.d === Infinity) e = edge(x, z, true, w.y); if (e.d > W && !(hit?.d > e.d)) hit = e; }
   const q = nearest(w.x, w.z, false, w.y); w.y = q.y ?? w.y; // sobe e desce com a rampa
-  w.grit = q.s[4] === CIRCUITS.autodromo.wall - W && q.r > CIRCUITS.autodromo.half + 0.9; if (w.pilot) w.loose = w.grit || q.pz > 1050 && q.s[4] === LANE - W; // a brita do autódromo e os atalhos de terra da Serra
+  w.grit = q.s?.[4] === CIRCUITS.autodromo.wall - W && q.r > CIRCUITS.autodromo.half + 0.9; if (w.pilot) w.loose = w.grit || q.pz > 1050 && q.s[4] === LANE - W; // a brita do autódromo e os atalhos de terra da Serra
   if (!hit) return;
   w.x -= hit.nx * (hit.d - W); w.z -= hit.nz * (hit.d - W);
   bounce(w, hit.nx, hit.nz, hit.nz, -hit.nx);

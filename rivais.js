@@ -49,7 +49,8 @@ export function createRival(i, id, tier, player, rnd = Math.random) {
   const way = stroll(player.x, player.z, player.y, player.h, 700, 1200, false, rnd); if (!way) return null;
   let left = 220, k = 1; for (; k < way.length - 2 && left > 0; k++) left -= Math.hypot(way[k][0] - way[k - 1][0], way[k][1] - way[k - 1][1]);
   if (left > 0 || !take(r, way.slice(k))) return null;
-  put(r, 1); w.vx = CRUISE; r.trail.length = 0; return r;
+  w.y = way[k][2] ?? 0; put(r, 1); w.vx = CRUISE; // a altura do caminho: na rodovia suspensa ele nasce em cima, não embaixo
+  r.trail.length = 0; return r;
 }
 export function take(r, raw) { // troca o caminho sem sair do lugar
   const t = raw && pathTrack(raw, r.w.track.car, r.skill); if (!t) return false; const { w } = r; w.track = t;
