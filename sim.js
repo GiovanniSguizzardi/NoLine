@@ -154,6 +154,8 @@ function resample(path, N, start) {
 }
 
 // Velocidade máxima possível em cada ponto de uma linha (curva, frenagem e aceleração)
+// Quanto o chão sobe por metro para +x e para +z. Plano até morro.js pôr o relevo da Serra aqui
+export const land = { slant: () => [0, 0] };
 export function speedProfile(track, offsets, C = track.car) {
   const { N, pts, nor } = track;
   const P = pts.map((p, i) => [p[0] + nor[i][0] * offsets[i], p[1] + nor[i][1] * offsets[i]]);
@@ -170,9 +172,10 @@ export function speedProfile(track, offsets, C = track.car) {
     const i = j % N, n = (i + 1) % N;
     v[i] = Math.min(v[i], Math.sqrt(v[n] ** 2 + 2 * aBrk * left(v[n], n) * seg[i]));
   }
+  const climb = i => { const [gx, gz] = land.slant(...P[i]), q = P[(i + 1) % N]; return gx || gz ? (gx * (q[0] - P[i][0]) + gz * (q[1] - P[i][1])) / seg[i] : 0; };
   for (let j = 0; j < 2 * N; j++) {
     const i = j % N, n = (i + 1) % N;
-    const f = Math.min(C.maxDrive, C.power / v[i]) * left(v[i], i) - C.drag * v[i] ** 2 - C.roll;
+    const f = Math.min(C.maxDrive, C.power / v[i]) * left(v[i], i) - C.drag * v[i] ** 2 - C.roll - C.mass * G * climb(i);
     v[n] = Math.min(v[n], Math.sqrt(Math.max(1, v[i] ** 2 + 2 * f / C.mass * seg[i])));
   }
   let lap = 0;
@@ -329,8 +332,9 @@ export function step(w, input) {
   const ay = (FyF * cs + FxF * sn + FyR) / C.mass, drag = w.grit ? dir * Math.min(3.4, 0.6 + Math.abs(w.vx) * 0.12) : 0; // a brita segura o carro
   // Estabilidade: amortece só o giro que não corresponde à curva feita (não rouba aderência)
   const esc = w.vx > 5 && !input.handbrake ? C.stability * (w.r - ay / w.vx) : 500 * w.r;
-  const vx0 = w.vx, vy0 = w.vy, r0 = w.r;
+  const vx0 = w.vx, vy0 = w.vy, r0 = w.r, [gx, gz] = land.slant(w.x, w.z);
   w.vx += (ax - drag + w.vy * w.r) * dt;
+  if ((gx || gz) && (Math.abs(w.vx) > 1 || throttle > 0.1)) w.vx -= G * (gx * Math.sin(w.h) + gz * Math.cos(w.h)) * (1 - input.brake) * dt; // subida segura, descida embala. Freando não conta: o freio é o mesmo em todo lugar; e parado o carro não escorre
   w.vy += (ay - w.vx * w.r) * dt;
   w.r += (C.a * (FyF * cs + FxF * sn) - C.b * FyR - esc) / C.inertia * dt;
   if (whirl) {

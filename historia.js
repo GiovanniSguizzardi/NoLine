@@ -2,15 +2,15 @@
 // O roteiro está em historia/conversas.md, e o teste confere se as falas são as mesmas: mudou uma, mude a outra
 import { diz } from './idioma.js';
 
-// face = retrato de sempre, em retratos/<face>.jpg; sem ele aparece a inicial do nome
+// face = retrato de sempre, em retratos/<face>.webp, sem fundo (historia/recortar.py); sem ele aparece a inicial do nome
 const FELIX = diz('Tio Felix'), MOURA = diz('Delegada Moura'), UNKNOWN = diz('Número desconhecido');
 export const PEOPLE = {
   Yan: { color: '#e0483a', face: 'yan-serio' }, Graxa: { color: '#6fa3e8', face: 'graxa-feliz' }, Dominguez: { color: '#b7a58c', face: 'dominguez-neutro' },
   Radio: { color: '#e3c45a', face: 'radio-idle' }, Roberto: { color: '#c9a24a', face: 'roberto-tranquilo' },
-  Navalha: { color: '#ff2e93' }, Neblina: { color: '#35d0ff' }, Faísca: { color: '#7be000' },
+  Navalha: { color: '#ff2e93', face: 'navalha' }, Neblina: { color: '#35d0ff', face: 'neblina' }, Faísca: { color: '#7be000', face: 'faisca' },
   [MOURA]: { color: '#8fa0c8', face: 'moura-seria' }, [FELIX]: { color: '#c98a5a', face: 'felix-serio' }, [UNKNOWN]: { color: '#8a90a6' },
-  Estivador: { color: '#ff7a1a' }, Vitrine: { color: '#ff5fc4' }, Relíquia: { color: '#e2c08d' }, Lanterna: { color: '#ff4a26' }, Maresia: { color: '#3fe0d0' },
-  Martelo: { color: '#ff5b4d' }, Serrano: { color: '#8fd16a' }, Vácuo: { color: '#a78bff' }, Compasso: { color: '#f2f3f5' },
+  Estivador: { color: '#ff7a1a', face: 'estivador' }, Vitrine: { color: '#ff5fc4', face: 'vitrine' }, Relíquia: { color: '#e2c08d', face: 'reliquia' }, Lanterna: { color: '#ff4a26', face: 'lanterna' }, Maresia: { color: '#3fe0d0', face: 'maresia' },
+  Martelo: { color: '#ff5b4d', face: 'martelo' }, Serrano: { color: '#8fd16a', face: 'serrano' }, Vácuo: { color: '#a78bff', face: 'vacuo' }, Compasso: { color: '#f2f3f5', face: 'compasso' },
 };
 export const ME = 'Yan', GROUP = 'Carter City 🏁';
 

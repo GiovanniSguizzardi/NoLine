@@ -17,7 +17,7 @@ export const TAKEOFF = { perfect: diz('Largada perfeita'), good: diz('Boa largad
 const DRIVERS = [
   { name: 'Navalha', level: diz('Veterano'), p: 0.72, slack: 0.85, late: 0.5, go: 0.7, bio: diz('Quase não erra a marcha') },
   { name: 'Neblina', level: diz('Intermediário'), p: 0.45, slack: 0.7, late: 0.1, go: 0.45, bio: diz('Poupa o motor: troca cedo') },
-  { name: 'Faísca', level: diz('Novato'), p: 0.25, slack: 0.5, late: 0.9, go: 0.95, bio: diz('Larga voando, depois passa do giro') },
+  { name: 'Faísca', level: diz('Novata'), p: 0.25, slack: 0.5, late: 0.9, go: 0.95, bio: diz('Larga voando, depois passa do giro') },
 ];
 const GROW = 0.026; // quanto os rivais encurtam o tempo a cada nível da carreira: na reta as peças rendem mais que na pista, uns 10%
 const pull = r => r >= 1 ? 0 : r > 0.92 ? 1 - 14 * (r - 0.92) ** 2 : Math.max(0.25, 1 - 1.5 * (0.92 - r) ** 2); // força conforme o giro: cheia perto do corte, fraca embaixo, nunca nenhuma

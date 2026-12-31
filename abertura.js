@@ -36,12 +36,13 @@ export function createCine($, camera, effects, audio) {
   function card() {
     const s = list[i]; t = i ? 0 : -0.25; s.begin?.(); if (MOVES[s.move].dark) lights(s.who, false); // no primeiro, a tela ainda está clareando
     for (const [id, text] of [['vtag', s.tag], ['vname', s.name], ['vtext', s.text], ['vsub', s.sub]]) $(id).textContent = text ?? '';
+    $('vface').hidden = !s.face; if (s.face) $('vface').src = `retratos/${s.face}.webp`;
     const box = $('vs'); box.style.setProperty('--c', s.color); box.classList.toggle('end', s.move === 'finish'); box.classList.remove('in'); void box.offsetWidth; box.classList.add('in'); // recomeça a entrada do texto
   }
   function stop() { if (!list.length) return; for (const s of list) lights(s.who, true); list = []; flash = jolt = 0; document.body.classList.remove('cine'); veil.style.background = ''; const f = done; done = null; f?.(); }
   return {
-    // shots: [{ who: ator, move, secs, tag, name, color, text, sub, side: -1 | 1 }]
-    start(shots, { calm = false, then } = {}) { stop(); list = shots; i = 0; still = calm; done = then; document.body.classList.add('cine'); card(); },
+    // shots: [{ who: ator, move, secs, tag, name, color, text, sub, face, side: -1 | 1 }]
+    start(shots, { calm = false, then } = {}) { stop(); for (const s of shots) if (s.face) new Image().src = `retratos/${s.face}.webp`; list = shots; i = 0; still = calm; done = then; document.body.classList.add('cine'); card(); },
     stop, // também serve para pular
     get on() { return list.length > 0; }, get shot() { return list[i] ?? null; }, get time() { return t; }, get dim() { const s = list[i], d = s && MOVES[s.move].dark; return !!d && t / s.secs < d; },
     // Giro do motor de quem está em cena: duas aceleradas

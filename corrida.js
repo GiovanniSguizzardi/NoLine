@@ -12,7 +12,7 @@ export const LAPS = 3, COUNTDOWN = 3;
 export const RIVALS = [
   { name: 'Navalha', level: diz('Veterano'), pace: 1.045, line: 1, bend: 0.01, sprint: 0, block: 0.7, calm: 0.03, tense: 0.3, slip: 'late', bio: diz('Fecha a porta. Cole atrás, que uma hora freia tarde') },
   { name: 'Neblina', level: diz('Intermediário'), pace: 1.1, line: 0.85, bend: 0.02, sprint: 0, block: 0, calm: 0.06, tense: 0.4, slip: 'early', bio: diz('Suave nas curvas. Com pressão, freia cedo demais') },
-  { name: 'Faísca', level: diz('Novato'), pace: 1.175, line: 0.6, bend: -0.02, sprint: 10, block: 0, calm: 0.18, tense: 0.4, slip: 'exit', bio: diz('Larga voando, depois perde saídas de curva') },
+  { name: 'Faísca', level: diz('Novata'), pace: 1.175, line: 0.6, bend: -0.02, sprint: 10, block: 0, calm: 0.18, tense: 0.4, slip: 'exit', bio: diz('Larga voando, depois perde saídas de curva') },
 ];
 // Um chefe por circuito, em duelo. Usa carro todo melhorado, só para alcançar o ritmo dele; o segundo carro é para quando você tem o mesmo
 export const BOSSES = {
@@ -31,6 +31,8 @@ const FULL = Object.fromEntries(Object.keys(STAGES).map(k => [k, 's3']));
 // tier = 1 a 5, conforme o andamento da carreira (missoes.js). A cada nível correm GROW mais rápido (fração da volta), erram menos e ganham peças para alcançar o ritmo.
 // As suas peças dão uns 7% de volta: quem melhora o carro sai na frente, mas no fim da carreira a folga que sobra pede pilotagem
 export const GROW = 0.02, TIERS = 5;
+// Quem perde duas vezes seguidas para o mesmo chefe o encontra mais confiante e um pouco mais lento a cada nova derrota, até 6%. Sem isto a carreira trava para quem ainda está aprendendo; quem vence logo nunca vê
+export const cocky = losses => Math.min(0.06, 0.015 * Math.max(0, losses - 1));
 export const KIT = [undefined, 's1', 's2', 's3', 's3'].map(s => s && Object.fromEntries(Object.keys(STAGES).map(k => [k, s])));
 
 const cache = new WeakMap(); // pista → carro e melhorias → pista vista por ele

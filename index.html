@@ -61,7 +61,8 @@
   #veil, #vs { display: none; position: fixed; inset: 0; pointer-events: none } .cine :is(#veil, #vs) { display: block } #veil { border-block: 8vh solid #05060c } .cine :is(.hud, #result) { visibility: hidden } body:has(#pause[open]) :is(#veil, #vs) { display: none }
   #vs > * { position: absolute; left: 5vw; text-shadow: 0 2px 14px #000 } #vtag { bottom: calc(12vh + 78px + clamp(54px, 10vh, 92px)); font-size: 22px; line-height: 1.2; color: var(--c); background: #060810d0; padding: 2px 10px } #vtag:empty { display: none } #vname { bottom: calc(12vh + 66px); font-size: clamp(54px, 10vh, 92px); font-style: italic; line-height: .95; color: #fff; border-left: 9px solid var(--c); padding-left: 16px }
   #vtext { bottom: calc(12vh + 26px); margin: 0; font-size: 25px } #vsub { bottom: 12vh; font-size: 17px; color: #cfd6ea } #vs #vskip { left: auto; right: 3vw; bottom: 2.6vh; font-size: 17px; color: #cfd6ea }
-  #vs.in :is(#vtag, #vname, #vtext, #vsub) { animation: slidein .35s cubic-bezier(.2, .8, .2, 1) both } #vs.in #vtext { animation-delay: .12s } #vs.in #vsub { animation-delay: .2s } @keyframes slidein { from { opacity: 0; transform: translateX(-60px) } }
+  #vface { bottom: calc(12vh + 112px + clamp(54px, 10vh, 92px)); height: 42vh; mask-image: linear-gradient(#000 86%, transparent) }
+  #vs.in :is(#vface, #vtag, #vname, #vtext, #vsub) { animation: slidein .35s cubic-bezier(.2, .8, .2, 1) both } #vs.in #vtext { animation-delay: .12s } #vs.in #vsub { animation-delay: .2s } @keyframes slidein { from { opacity: 0; transform: translateX(-60px) } }
   #vs.end #vname { font-size: clamp(70px, 15vh, 150px); color: var(--c) } #vs.end #vtext { font-size: 30px }
   @media (prefers-reduced-motion: reduce) { #vs.in > * { animation: none !important } }
   .menu .hud { display: none !important }
@@ -149,7 +150,7 @@
 </div>
 <div class="hud" id="race"><b id="pos">4º</b> <span id="lapn"></span><em id="raim"></em><table id="board"></table></div>
 <b class="hud" id="count" aria-live="assertive"></b>
-<div id="veil"></div><div id="vs" aria-live="polite"><small id="vtag"></small><b id="vname"></b><p id="vtext"></p><small id="vsub"></small><span id="vskip"><kbd data-pad="A">Enter</kbd> pula</span></div>
+<div id="veil"></div><div id="vs" aria-live="polite"><img id="vface" alt="" hidden><small id="vtag"></small><b id="vname"></b><p id="vtext"></p><small id="vsub"></small><span id="vskip"><kbd data-pad="A">Enter</kbd> pula</span></div>
 <div id="result" hidden role="region" aria-label="Resultado">
   <h2 id="place"></h2><div id="rstars" aria-hidden="true"></div><table id="table"></table><p id="news"></p>
   <div><button id="again">Correr de novo <kbd data-pad="A"></kbd></button><button id="tocity">Cidade <kbd data-pad="B"></kbd></button><button id="leave">Garagem</button></div>
@@ -349,13 +350,13 @@
         <li><a href="https://freesound.org/s/496171/" target="_blank" rel="noopener">Import car revs on Chassis Dyno with Turbo</a>, de editboy23 (Kiri '86, Raijin '99, Kaze '79 e Thunderbolt '96). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
         <li><a href="https://freesound.org/s/112075/" target="_blank" rel="noopener">Lambo idle and rev</a>, de cheesepuff (V12 Goblin e Cheetah GT). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
         <li><a href="https://freesound.org/s/273334/" target="_blank" rel="noopener">WRX - Exhaust sounds</a>, de ulose2piranha (Toyama XR e Asti Stradale). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
-        <li><a href="https://freesound.org/s/183654/" target="_blank" rel="noopener">DynoJet Scion FR-S</a>, de dezoris (Toyama XR, Azura, NFR '90, Asti Stradale e Turbinho). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
-        <li><a href="https://freesound.org/s/614700/" target="_blank" rel="noopener">E-type Jaguar, car engine, rev, idle ,mono.wav</a>, de Dan_AudioFile (Kaze '79 e Kaze S). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
-        <li><a href="https://freesound.org/s/415276/" target="_blank" rel="noopener">BMWM3_01</a>, de ikbenraar (Barão '91, Kaze S e carro de trânsito). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://freesound.org/s/183654/" target="_blank" rel="noopener">DynoJet Scion FR-S</a>, de dezoris (Toyama XR, Azura, NFR '90, Asti Stradale, Suzume '00 e Turbinho). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/614700/" target="_blank" rel="noopener">E-type Jaguar, car engine, rev, idle ,mono.wav</a>, de Dan_AudioFile (Kaze '79, Kaze S e Kaze '07). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><a href="https://freesound.org/s/415276/" target="_blank" rel="noopener">BMWM3_01</a>, de ikbenraar (Barão '91, Kaze S, Kaze '07 e carro de trânsito). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
         <li><a href="https://freesound.org/s/151877/" target="_blank" rel="noopener">Car - Start and Revving</a>, de manychefsbroth (Roadster '00). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
         <li><a href="https://freesound.org/s/592413/" target="_blank" rel="noopener">FR- Car engine, start, revs lots, exhaust.wav</a>, de Dan_AudioFile (Brisa '91). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
         <li><a href="https://freesound.org/s/232272/" target="_blank" rel="noopener">Idle and Rev - Engine.wav</a>, de wikusv (Vortex). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
-        <li><a href="https://freesound.org/s/399159/" target="_blank" rel="noopener">Ford GT Engine.wav</a>, de goochiano (Arraia V8). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        <li><a href="https://freesound.org/s/399159/" target="_blank" rel="noopener">Ford GT Engine.wav</a>, de goochiano (Arraia V8 e Ferrão '13). <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
       </ul>
       <h3>Sons da cidade e do carro</h3>
       <p>Gravações de verdade, cortadas e niveladas para o jogo.</p>

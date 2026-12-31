@@ -1,6 +1,7 @@
-// O relevo da Serra: quantos metros o chão sobe em cada ponto. A física, o radar e as batidas continuam num mapa plano; só o que se vê (chão, árvores, carros, câmera) sobe junto, tudo pela mesma conta.
+// O relevo da Serra: quantos metros o chão sobe em cada ponto. O radar e as batidas continuam num mapa plano; o que se vê (chão, árvores, carros, câmera) sobe junto, e o carro sente a rampa (land, em sim.js), tudo pela mesma conta.
 // A estrada manda na altura: sobe um morro, desce até a saída para a Via Expressa, sobe até o passo e desce em ziguezague para a cidade. O terreno em volta se ajeita entre ela e o que é plano
 import { trackBy, HIGHWAYS, SLOPES, RAMPS } from './cidade.js';
+import { land } from './sim.js';
 
 const serra = trackBy('serra'), via = trackBy('via');
 // [ponto por onde a estrada passa, altura]: entre um e outro ela sobe ou desce sem quina
@@ -38,6 +39,7 @@ export function ground(x, z) {
 }
 // Quanto sobe por metro para +x e para +z
 export const slant = (x, z) => inside(x, z) ? [(ground(x + 1, z) - ground(x - 1, z)) / 2, (ground(x, z + 1) - ground(x, z - 1)) / 2] : [0, 0];
+land.slant = slant;
 
 // Sobe uma malha pronta junto com o chão. Triângulo grande é partido antes, senão ficaria reto por cima da curva do morro. attrs = { nome: [lista, números por ponto] }; devolve null se nada muda
 export function drape(attrs, index, LONG = 8) {

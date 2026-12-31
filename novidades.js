@@ -1,6 +1,12 @@
 // Novidades do menu principal: a mais nova em cima, [dia, título, o que mudou]. A cada atualização do jogo entra uma aqui, com a tradução em textos.js
 import { diz } from './idioma.js';
 export const NEWS = [
+  ['2026-12-30', diz('Carreira revisada'), [
+    diz('Na Serra o carro perde força subindo e embala descendo. O freio continua igual.'),
+    diz('A carreira mistura mais as provas: rodovia, chuva, arrancada e desafio de curva aparecem pelo caminho.'),
+    diz('Quem perde duas vezes seguidas para o mesmo chefe encontra ele um pouco mais lento.'),
+    diz('Os rivais e os chefes ganharam rosto, no celular e na largada.'),
+    diz('O jogo ficou mais leve de baixar.')]],
   ['2026-12-30', diz('Carros novos, autódromo e Serra'), [
     diz("Três carros novos na garagem: Suzume '00, Kaze '07 e Ferrão '13. Agora são 23."),
     diz('Um autódromo a oeste da cidade, com três provas.'),

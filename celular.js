@@ -9,7 +9,7 @@ const $ = id => document.getElementById(id), make = (tag, text = '', more) => Ob
 export function createPhone({ story, now, ring, open, close }) {
   let coming = null, wait = FIRST, loud = 0, who = null, live = null, timer = 0, since = 0; // live = { chat, pick, n }: a conversa na tela e quantas mensagens dela já apareceram
   const lines = () => script(live.chat, live.pick), whole = () => live.n >= lines().length, at = () => thread(live.chat, live.saved), hint = chat => chat.lines[0]?.[1] ?? diz('Você tem algo a dizer.'), asks = () => whole() && live.pick === null && !!live.chat.ask;
-  function face(name, own) { const p = PEOPLE[name] ?? { color: '#e6ff3d' }, i = make('i', p.face ? '' : name[0], { className: 'face' }); i.style.setProperty('--c', p.color); if (p.face) i.append(make('img', '', { src: `retratos/${own ?? p.face}.jpg`, alt: '' })); i.setAttribute('aria-hidden', 'true'); return i; }
+  function face(name, own) { const p = PEOPLE[name] ?? { color: '#e6ff3d' }, i = make('i', p.face ? '' : name[0], { className: 'face' }); i.style.setProperty('--c', p.color); if (p.face) i.append(make('img', '', { src: `retratos/${own ?? p.face}.webp`, alt: '' })); i.setAttribute('aria-hidden', 'true'); return i; }
 
   function bubble([name, text, own, kind]) {
     if (!name) return make('p', text, { className: 'note' }); // entrou ou saiu do grupo
@@ -24,7 +24,7 @@ export function createPhone({ story, now, ring, open, close }) {
     }));
     const past = who ? story.past(who).filter(([c]) => c !== live?.chat).map(p => script(...p)) : [], fresh = here ? lines().slice(0, live.n) : [], all = [...past.flat(), ...fresh];
     $('pwith').textContent = who ?? diz('Mensagens'); $('plog').replaceChildren(...(all.length ? all.map(bubble) : [make('p', diz('Nenhuma mensagem ainda. Elas chegam enquanto você dirige pela cidade.'), { className: 'none' })]));
-    const last = all.findLast(l => l[0] && l[0] !== ME), seen = !!last && !!PEOPLE[last[0]].face; $('pface').hidden = !seen; if (seen) { const p = PEOPLE[last[0]], src = `retratos/${last[2] ?? p.face}.jpg`; $('pface').style.setProperty('--c', p.color); if ($('pimg').getAttribute('src') !== src) $('pimg').src = src; }
+    const last = all.findLast(l => l[0] && l[0] !== ME), seen = !!last && !!PEOPLE[last[0]].face; $('pface').hidden = !seen; if (seen) { const p = PEOPLE[last[0]], src = `retratos/${last[2] ?? p.face}.webp`; $('pface').style.setProperty('--c', p.color); if ($('pimg').getAttribute('src') !== src) $('pimg').src = src; }
     const act = (text, onclick, more) => make('button', text, { onclick, ...more });
     $('pact').replaceChildren(...(here && !whole() ? [act(diz('Mostrar a próxima'), step, { className: 'quiet' })] : here && asks() ? live.chat.ask.map(([say], i) => act(say, () => answer(i))) : [act(diz('Fechar'), close, { className: 'quiet' })]));
     $('plog').scrollTop = 1e6; // depois dos botões, que encolhem a conversa

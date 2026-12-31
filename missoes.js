@@ -24,10 +24,15 @@ export const GROUPS = [
   { name: diz('Arrancadas'), events: EVENTS.filter(e => e.type === 'drag') },
 ];
 
+// Fora dos circuitos (rodovia, chuva, arrancada...) nada abre chefe. Sem isto, quem só segue a seta chega à final sem ver nenhuma: a cada quatro provas de circuito entra uma dessas, do grupo menos visto
+const EXTRAS = GROUPS.filter(g => !g.main), count = (list, done) => list.filter(e => done[e.id]).length, MAIN = EVENTS.filter(e => !e.boss && chiefOf(e));
+const variety = (left, done) => count(EXTRAS.flatMap(g => g.events), done) >= Math.floor(count(MAIN, done) / 4) ? null
+  : EXTRAS.map(g => [left.find(e => g.events.includes(e)), count(g.events, done)]).filter(p => p[0]).sort((a, b) => a[1] - b[1] || a[0].need - b[0].need)[0]?.[0];
+
 // A próxima missão: a aula, a final, um chefe à espera, os eventos que abrem chefes, os extras e, no fim, as medalhas que dá para melhorar
 export function nextMission(done, crowns) {
   const open = EVENTS.filter(e => isOpen(e, done)), left = open.filter(e => !done[e.id]);
-  return left.find(e => e.id === LESSON) ?? left.find(e => e === FINAL) ?? left.find(e => e.boss) ?? left.find(chiefOf) ?? left[0]
+  return left.find(e => e.id === LESSON) ?? left.find(e => e === FINAL) ?? left.find(e => e.boss) ?? variety(left, done) ?? left.find(chiefOf) ?? left[0]
     ?? (done.final && crowns ? CROWNS.find(e => !crowns.has(e.id)) : null)
     ?? open.filter(e => done[e.id] < 3).sort((a, b) => done[a.id] - done[b.id])[0] ?? null;
 }
@@ -41,7 +46,7 @@ export function why(e, done) {
   if (e.boss) return diz`${BOSSES[e.boss].name} está esperando você. ${many(beaten(done), diz('chefe vencido'), diz('chefes vencidos'))} de ${CHIEFS.length}.`;
   if (done[e.id]) return diz`Você tem ${MEDALS[done[e.id]].toLowerCase()}. Uma medalha melhor dá mais estrelas, e as estrelas abrem eventos.`;
   if (e.id === LESSON) return diz('Uma medalha aqui começa a carreira e paga a sua primeira peça.');
-  const c = chiefOf(e); if (!c) return diz('Cada medalha dá estrelas, e as estrelas abrem eventos.');
+  const c = chiefOf(e); if (!c) return diz('Uma prova diferente, para variar. A medalha dá estrelas, e as estrelas abrem eventos.');
   const n = region(c).filter(o => o !== e && !done[o.id]).length, who = diz`o duelo com ${BOSSES[c.boss].name}, chefe daqui`;
   return n ? diz`Depois desta, ${lacks(n).toLowerCase()} ${many(n, diz('evento'), diz('eventos'))} para abrir ${who}.` : diz`É a última que falta para abrir ${who}.`;
 }
